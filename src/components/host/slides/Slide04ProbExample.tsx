@@ -43,7 +43,9 @@ export function Slide04ProbExample({ step, onStep, roomState }: Slide04Props) {
   const curYAttend = yOf(stats.uHAttend);
   const curYSkip = yOf(stats.uHSkip);
 
-  const probHistory = (roomState?.history ?? []).filter((h) => h.mode === 'prob');
+  const probHistory = (roomState?.history ?? []).filter(
+    (h) => h.mode === 'prob' && (h.gameMode ?? 'base') === 'base',
+  );
   const latestProb = probHistory.length ? probHistory[probHistory.length - 1] : null;
   const probCompare = latestProb ? compareRoundWithTheory(latestProb) : null;
 
@@ -321,7 +323,7 @@ export function Slide04ProbExample({ step, onStep, roomState }: Slide04Props) {
         {probCompare && (
           <div className="room-compare-strip">
             <span>
-              本教室第 {probCompare.round} 局概率点名（<MathTex tex={`N=${probCompare.n}`} />）
+              本教室第 {probCompare.round} 局基础概率点名（<MathTex tex={`N=${probCompare.n}`} />）
             </span>
             <b className="num">
               {probCompare.hAttendRate !== null && (

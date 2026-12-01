@@ -35,7 +35,9 @@ export function Slide05ThresholdExample({ step, onStep, onJumpSlide, roomState }
   const stats = thresholdExamplePayoffs(p);
   const atEq = Math.abs(p - THRESHOLD_EX_EQ_P) < 0.008;
 
-  const thresholdHistory = (roomState?.history ?? []).filter((h) => h.mode === 'threshold');
+  const thresholdHistory = (roomState?.history ?? []).filter(
+    (h) => h.mode === 'threshold' && (h.gameMode ?? 'base') === 'base',
+  );
   const latestThreshold = thresholdHistory.length ? thresholdHistory[thresholdHistory.length - 1] : null;
   const thresholdCompare = latestThreshold ? compareRoundWithTheory(latestThreshold) : null;
 
@@ -307,7 +309,7 @@ export function Slide05ThresholdExample({ step, onStep, onJumpSlide, roomState }
           {thresholdCompare && (
             <div className="room-compare-strip">
               <span>
-                本教室第 {thresholdCompare.round} 局阈值点名（<MathTex tex={`N=${thresholdCompare.n}`} />）
+                本教室第 {thresholdCompare.round} 局基础阈值点名（<MathTex tex={`N=${thresholdCompare.n}`} />）
               </span>
               <b className="num">
                 {thresholdCompare.hAttendRate !== null && (
