@@ -42,7 +42,7 @@ function ReputationRow({
       <span className={`reputation-tier tone-${TIER_TONE[entry.tier]}`}>
         {TIER_LABEL[entry.tier]}
       </span>
-      {showValues && <b className="num">{entry.reputation}</b>}
+      {showValues && entry.reputation !== undefined && <b className="num">{entry.reputation}</b>}
     </motion.div>
   );
 }

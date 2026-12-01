@@ -205,7 +205,7 @@ export interface LeaderboardEntry {
 export interface ReputationEntry {
   id: string;
   name: string;
-  reputation: number;
+  reputation?: number;
   tier: ReputationTier;
   rank: number;
   coverSuccessCount: number;

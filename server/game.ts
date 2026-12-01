@@ -595,7 +595,7 @@ function playerTier(room: Room, id: string): ReputationTier {
   return reputationTier(room.players.get(id)?.reputation ?? 50);
 }
 
-export function coverSummary(room: Room): CoverSummary | null {
+export function coverSummary(room: Room, viewer?: Player): CoverSummary | null {
   const cover = room.cover;
   if (!cover) return null;
   const entries = cover.eligible.map((entry) => {
@@ -613,6 +613,12 @@ export function coverSummary(room: Room): CoverSummary | null {
       choice: cover.revealed ? cover.choices[entry.helperId] : undefined,
     };
   });
+  const visibleEntries = viewer
+    ? entries.filter((entry) => entry.helperId === viewer.id || entry.absenteeId === viewer.id)
+    : entries;
+  const visibleReviews = viewer
+    ? cover.reviews.filter((review) => review.helperId === viewer.id || review.absenteeId === viewer.id)
+    : cover.reviews;
   return {
     q: cover.point.q,
     qBase: cover.point.qBase ?? cover.point.q,
@@ -622,8 +628,8 @@ export function coverSummary(room: Room): CoverSummary | null {
     eligibleCount: entries.length,
     decidedCount: entries.filter((entry) => entry.decided).length,
     revealed: cover.revealed,
-    entries,
-    reviews: cover.revealed ? cover.reviews : [],
+    entries: visibleEntries,
+    reviews: cover.revealed ? visibleReviews : [],
     endsAt: cover.revealed ? null : cover.endsAt,
   };
 }
@@ -916,6 +922,19 @@ export interface RoomSnapshot {
   pub: PublicRoom;
 }
 
+export interface PublicRoomView {
+  host?: boolean;
+  viewer?: Player;
+}
+
+export function playerPublicRoom(
+  room: Room,
+  player: Player,
+  cache?: { ranked?: { sorted: Player[]; ranks: Map<string, number> }; teams?: TeamPublic[] },
+): PublicRoom {
+  return publicRoom(room, cache, { host: false, viewer: player });
+}
+
 export function createRoomSnapshot(room: Room): RoomSnapshot {
   const ranked = rankPlayers(room);
   const teams = room.gameMode === 'cover' ? publicTeams(room) : [];
@@ -928,14 +947,24 @@ export function createRoomSnapshot(room: Room): RoomSnapshot {
 export function publicRoom(
   room: Room,
   cache?: { ranked?: { sorted: Player[]; ranks: Map<string, number> }; teams?: TeamPublic[] },
+  view: PublicRoomView = { host: true },
 ): PublicRoom {
+  const isHost = view.host !== false;
+  const viewer = view.viewer;
   const { sorted, ranks } = cache?.ranked ?? rankPlayers(room);
   const participants = participantPlayers(room);
   const inRound = ['action', 'reveal', 'cover', 'review'].includes(room.status);
   const waiting = inRound ? [...room.players.values()].filter((p) => p.round !== room.round) : [];
   const showScores = room.status !== 'reveal' && room.status !== 'review';
-  const cover = coverSummary(room);
-  const teams = cache?.teams ?? (room.gameMode === 'cover' ? publicTeams(room) : []);
+  const cover = coverSummary(room, isHost ? undefined : viewer);
+  const allTeams = cache?.teams ?? (room.gameMode === 'cover' ? publicTeams(room) : []);
+  const teams = isHost ? allTeams : allTeams.filter((team) => team.id === viewer?.teamId);
+  const board = room.gameMode === 'cover' && (room.status === 'settlement' || room.status === 'final')
+    ? reputationBoard(room)
+    : null;
+  const visibleBoard = isHost || room.status === 'final'
+    ? board
+    : board?.map(({ reputation: _reputation, ...entry }) => entry);
   return {
     code: room.code,
     gameMode: room.gameMode,
@@ -962,20 +991,23 @@ export function publicRoom(
       waiting: inRound && p.round !== room.round,
       submitted: room.status === 'action' && Boolean(p.round === room.round && p.action),
       rank: ranks.get(p.id) ?? 0,
-      reputationTier: room.gameMode === 'cover' ? reputationTier(p.reputation) : undefined,
-      teamId: room.gameMode === 'cover' ? p.teamId : undefined,
+      reputationTier: isHost && room.gameMode === 'cover' ? reputationTier(p.reputation) : undefined,
+      teamId: isHost && room.gameMode === 'cover' ? p.teamId : undefined,
     })),
     teams,
     cover,
-    lectureResults: room.lectureResults,
-    reputationBoard:
-      room.gameMode === 'cover' && (room.status === 'settlement' || room.status === 'final')
-        ? reputationBoard(room)
-        : null,
+    lectureResults: isHost
+      ? room.lectureResults
+      : room.lectureResults.map((result) => ({ ...result, cover: null })),
+    reputationBoard: visibleBoard ?? null,
     leaderboard: showScores
       ? sorted.map((p) => ({ id: p.id, name: p.name, score: p.score, rank: ranks.get(p.id) ?? 0, bot: p.bot, connected: p.connected }))
       : null,
-    result: ['reveal', 'review', 'settlement'].includes(room.status) ? room.result : null,
+    result: ['reveal', 'review', 'settlement'].includes(room.status)
+      ? isHost
+        ? room.result
+        : room.result && { ...room.result, cover: null }
+      : null,
     history: room.history,
     final: room.status === 'final',
   };

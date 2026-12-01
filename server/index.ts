@@ -15,8 +15,8 @@ import {
   createPlayer,
   createRoomSnapshot,
   hostRoom,
+  playerPublicRoom,
   privatePlayer,
-  publicRoom,
   pointForRoom,
   rankPlayers,
   resolveCover,
@@ -183,7 +183,7 @@ function broadcast(room: Room): void {
   io.to(`host:${room.code}`).emit('host:state', hostRoom(room, snapshot));
   for (const player of room.players.values()) {
     io.to(`player:${room.code}:${player.id}`).emit('player:state', {
-      room: snapshot.pub,
+      room: playerPublicRoom(room, player, snapshot),
       me: privatePlayer(room, player, snapshot),
     });
   }
@@ -471,7 +471,7 @@ io.on('connection', (socket) => {
     reply(ack, {
       ok: true,
       state: {
-        room: publicRoom(room),
+        room: playerPublicRoom(room, player),
         me: privatePlayer(room, player, { theory: cachedTheoryFor(room) }),
       },
     });

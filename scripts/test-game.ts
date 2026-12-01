@@ -7,6 +7,7 @@ import {
   createRoomSnapshot,
   DEFAULT_SETTINGS,
   hostRoom,
+  playerPublicRoom,
   privatePlayer,
   publicRoom,
   rankPlayers,
@@ -320,6 +321,36 @@ assert.ok(reviewProbability(0) > reviewProbability(50));
   // During review, publicRoom hides the leaderboard just like reveal.
   room.status = 'review';
   assert.equal(publicRoom(room).leaderboard, null);
+}
+
+// Player-facing room state omits other teams, cover entries, and settlement reputation values.
+{
+  const room = roomWith(['L', 'H'], { mode: 'must' }, 'cover');
+  const [p0, p1] = [...room.players.values()];
+  p0.reputation = 70;
+  p1.reputation = 40;
+  p0.connected = true;
+  p1.connected = true;
+  p0.action = 'skip';
+  p1.action = 'attend';
+  p0.teamId = 'team-private';
+  p1.teamId = 'team-private';
+  room.teams.set('team-private', { id: 'team-private', memberIds: [p0.id, p1.id] });
+  const point = { q: 1, qHigh: null, calledBy: 'fixed' as const, qBase: 1, firstCalled: null };
+  room.cover = createCoverState(room, point, true, null);
+  room.status = 'settlement';
+
+  const playerView = playerPublicRoom(room, p0);
+  const hostView = publicRoom(room);
+  assert.equal(playerView.players.some((p) => p.reputationTier !== undefined), false);
+  assert.equal(playerView.players.some((p) => p.teamId !== undefined), false);
+  assert.deepEqual(playerView.teams.map((team) => team.id), ['team-private']);
+  assert.equal(playerView.cover?.entries.length, 1);
+  assert.equal(playerView.reputationBoard?.[0].reputation, undefined);
+  assert.equal(hostView.reputationBoard?.[0].reputation, 70);
+
+  room.status = 'final';
+  assert.equal(playerPublicRoom(room, p0).reputationBoard?.[0].reputation, 70);
 }
 
 // Teaching deck finite-class math matches 30-student class exact derivations, and role pools load from data/.
