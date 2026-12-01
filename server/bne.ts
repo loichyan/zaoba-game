@@ -1,5 +1,7 @@
-export type BneMode = 'must' | 'never' | 'prob' | 'threshold';
-export type BneDealMode = 'fixed' | 'independent';
+import type { DealMode, Mode } from './types.js';
+
+export type BneMode = Mode;
+export type BneDealMode = DealMode;
 
 export interface BneParams {
   n: number;

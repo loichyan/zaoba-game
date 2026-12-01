@@ -38,6 +38,11 @@ export interface PassDraw {
   p: number;
 }
 
+export interface PassInfo {
+  allowed: boolean;
+  p: number;
+}
+
 export interface LastResult {
   round: number;
   lecture?: number;
@@ -323,7 +328,7 @@ export interface PrivatePlayer {
   lectureResults: LastResult[];
   cover: CoverPersonal | null;
   lastResult: LastResult | null;
-  pass: { allowed: boolean; p: number } | null;
+  pass: PassInfo | null;
   passDraw: PassDraw | null;
 }
 
