@@ -47,6 +47,8 @@ type PassView = {
   drawn?: boolean;
 };
 
+const STUDENT_REVEAL_MS = 2850;
+
 export default function Play() {
   const params = useParams();
   const [search] = useSearchParams();
@@ -834,7 +836,7 @@ function RollcallResultScreen({ room, me, settled }: { room: PublicRoom; me: Pla
       return undefined;
     }
     setRevealed(false);
-    const timer = window.setTimeout(() => setRevealed(true), 2850);
+    const timer = window.setTimeout(() => setRevealed(true), STUDENT_REVEAL_MS);
     return () => window.clearTimeout(timer);
   }, [results.length, room.lecture, reduce]);
 
@@ -1102,7 +1104,7 @@ function ResultScreen({ room, me, settled }: { room: PublicRoom; me: PlayerPriva
     const timer = window.setTimeout(() => {
       revealedRound.current = round;
       setRevealed(true);
-    }, 1900);
+    }, STUDENT_REVEAL_MS);
     return () => window.clearTimeout(timer);
   }, [result?.round, reduce, waitingSettle]);
 
