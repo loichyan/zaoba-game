@@ -295,7 +295,7 @@ export function Slide05ThresholdExample({ step, onStep, onJumpSlide, roomState }
                 {showThink ? (
                   '收起 · 纯策略分离均衡'
                 ) : (
-                  <>如果班里只有 <MathTex tex="N_H=5" /> 位困难户，还会出现混合策略吗？</>
+                  <>概率点名下，如果班里只有 <MathTex tex="N_H=5" /> 位困难户，还会出现混合策略吗？</>
                 )}
               </span>
             </button>
@@ -307,7 +307,7 @@ export function Slide05ThresholdExample({ step, onStep, onJumpSlide, roomState }
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                 >
-                  <b>不会</b>：即使 5 位 <MathTex tex="H" /> 全翘，概率点名下 <MathTex tex="q=\tfrac{5}{30}\approx 16.7\%" />，仍有 <MathTex tex="U_H(\text{翘课})\approx 3.33 > U_H(\text{上课})\approx 0.67" />，退化为<b>纯策略分离均衡</b>（<MathTex tex="p_L=1,\ p_H=0" />）。
+                  <b>不会</b>：即使 5 位 <MathTex tex="H" /> 全翘，点名率也只有 <MathTex tex="q=\tfrac{5}{30}\approx 16.7\%" />；此时某位 <MathTex tex="H" /> 改去上课会把点名率压到 <MathTex tex="\tfrac{4}{30}" />，期望收益 <MathTex tex="U_H(\text{上课})\approx 0.53 < U_H(\text{翘课})\approx 3.33" />，退化为<b>纯策略分离均衡</b>（<MathTex tex="p_L=1,\ p_H=0" />）。
                 </motion.p>
               )}
             </AnimatePresence>
