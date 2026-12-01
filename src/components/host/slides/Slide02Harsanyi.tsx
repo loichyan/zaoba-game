@@ -42,6 +42,10 @@ export function Slide02Harsanyi({ step, onStep }: Slide02Props) {
     }
   }, [step]);
 
+  useEffect(() => {
+    setDealt(null);
+  }, [pH]);
+
   const h = pH / 100;
   const l = 1 - h;
   const branches: Array<{ key: 'HH' | 'HL' | 'LH' | 'LL'; me: RoleType; other: RoleType; prob: number; x: number }> = [

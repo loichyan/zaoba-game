@@ -18,6 +18,33 @@ interface Seat {
 const NAMES = ['你', '诸葛亮', '貂蝉', '张飞', '周瑜', '大乔', '曹操', '郭嘉', '赵云', '甄姬', '吕布', '小乔'];
 const FIXED_TYPES: RoleType[] = ['H', 'L', 'H', 'H', 'L', 'L', 'H', 'L', 'L', 'H', 'L', 'L'];
 
+function buildSeats(myType: RoleType, myAction: 'attend' | 'skip', roundTick: number): Seat[] {
+  return NAMES.map((label, idx) => {
+    const type: RoleType = idx === 0 ? myType : FIXED_TYPES[idx];
+    // Deterministic yet varied classmate choices based on roundTick so re-running feels alive
+    const seed = (idx * 7 + roundTick * 3) % 10;
+    const action: 'attend' | 'skip' =
+      idx === 0
+        ? myAction
+        : type === 'L'
+          ? seed < 8
+            ? 'attend'
+            : 'skip'
+          : seed < 2
+            ? 'attend'
+            : 'skip';
+    return { id: idx, label, type, action, isMe: idx === 0 };
+  });
+}
+
+function ruleQ(rule: DemoRule, seats: Seat[]): number {
+  const attendance = seats.filter((seat) => seat.action === 'attend').length / seats.length;
+  const skipRate = 1 - attendance;
+  if (rule === 'fixed') return 0.3;
+  if (rule === 'prob') return skipRate;
+  return attendance < 0.7 ? 0.5 : 0;
+}
+
 export function Slide01Intro() {
   const [myType, setMyType] = useState<RoleType>('H');
   const [myAction, setMyAction] = useState<'attend' | 'skip'>('skip');
@@ -27,38 +54,13 @@ export function Slide01Intro() {
   const [called, setCalled] = useState(false);
   const [roundTick, setRoundTick] = useState(0);
 
-  const seats: Seat[] = useMemo(() => {
-    return NAMES.map((label, idx) => {
-      const type: RoleType = idx === 0 ? myType : FIXED_TYPES[idx];
-      // Deterministic yet varied classmate choices based on roundTick so re-running feels alive
-      const seed = (idx * 7 + roundTick * 3) % 10;
-      const action: 'attend' | 'skip' =
-        idx === 0
-          ? myAction
-          : type === 'L'
-            ? seed < 8
-              ? 'attend'
-              : 'skip'
-            : seed < 2
-              ? 'attend'
-              : 'skip';
-      return { id: idx, label, type, action, isMe: idx === 0 };
-    });
-  }, [myType, myAction, roundTick]);
+  const seats = useMemo(() => buildSeats(myType, myAction, roundTick), [myType, myAction, roundTick]);
 
   const skipCount = seats.filter((s) => s.action === 'skip').length;
   const attendCount = seats.length - skipCount;
   const attendRate = attendCount / seats.length;
-  const skipRate = skipCount / seats.length;
 
-  const q =
-    rule === 'fixed'
-      ? 0.3
-      : rule === 'prob'
-        ? skipRate
-        : attendRate < 0.7
-          ? 0.5
-          : 0;
+  const q = ruleQ(rule, seats);
 
   const myPayoff =
     myAction === 'attend'
@@ -75,8 +77,9 @@ export function Slide01Intro() {
 
   const runSimulation = () => {
     const nextTick = roundTick + 1;
+    const nextQ = ruleQ(rule, buildSeats(myType, myAction, nextTick));
     setRoundTick(nextTick);
-    const nextCalled = Math.random() < q;
+    const nextCalled = Math.random() < nextQ;
     setCalled(nextCalled);
     setSettled(true);
     play(nextCalled ? 'called' : 'safe');
