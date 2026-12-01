@@ -34,11 +34,6 @@ export function gameModeLabel(mode: GameMode): string {
   }[mode];
 }
 
-export function lectureLabel(gameMode: GameMode, lecture: number): string {
-  if (gameMode === 'rollcall') return lecture === 2 ? '回笼觉' : '第 1 堂';
-  return gameMode === 'cover' ? '代勤局' : '本局';
-}
-
 export function modeRule(mode: Mode, settings: Settings): string {
   if (mode === 'must') return '老师今天铁了心必点名——来上课稳拿分，敢翘课直接扣 5 分。';
   if (mode === 'never') return '老师今天明牌不点名——去教室纯属用爱发电，躺被窝稳拿 5 分。';

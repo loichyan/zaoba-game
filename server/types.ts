@@ -69,16 +69,12 @@ export interface Player {
   round: number | null;
   role: Role | null;
   action: Action | null;
-  submittedAt: number | null;
   lastResult: LastResult | null;
   lastReason: string | null;
   passDraw: PassDraw | null;
   connected: boolean;
-  joinedAt: number;
   reputation: number;
   teamId: string | null;
-  coverRole: 'helper' | 'absentee' | null;
-  coverChoice: CoverChoice | null;
   coverOutcome: CoverOutcome | null;
   coverSuccessCount: number;
   lectureResults: LastResult[];
@@ -357,13 +353,10 @@ export interface Room {
   endsAt: number | null;
   result: Result | null;
   history: HistoryEntry[];
-  participants: string[];
   timer: ReturnType<typeof setTimeout> | null;
-  coverEndsAt: number | null;
   coverTimer: ReturnType<typeof setTimeout> | null;
   hostSockets: Set<string>;
   lastActive: number;
-  autoLocked: boolean;
 }
 
 export interface Team {

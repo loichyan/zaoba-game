@@ -63,15 +63,6 @@ export function IconDice(props: IconProps) {
   );
 }
 
-export function IconClock(props: IconProps) {
-  return (
-    <svg {...base} {...props}>
-      <circle cx="12" cy="12" r="8.7" />
-      <path d="M12 7.2V12l3.2 2.1" />
-    </svg>
-  );
-}
-
 export function IconSettings(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -165,15 +156,6 @@ export function IconLock(props: IconProps) {
     <svg {...base} {...props}>
       <rect x="5" y="10" width="14" height="10" rx="2.5" />
       <path d="M8 10V7.5a4 4 0 0 1 8 0V10M12 14v2.5" />
-    </svg>
-  );
-}
-
-export function IconPin(props: IconProps) {
-  return (
-    <svg {...base} {...props}>
-      <path d="M12 21s6.2-5.4 6.2-10.2a6.2 6.2 0 1 0-12.4 0C5.8 15.6 12 21 12 21Z" />
-      <circle cx="12" cy="10.6" r="2.2" />
     </svg>
   );
 }

@@ -3,10 +3,8 @@ import { difficult, disciplined } from './content.js';
 import { attendPayoff, COSTS, skipPayoff, THRESHOLDS } from './payoffs.js';
 import type {
   Action,
-  CoverChoice,
   CoverOutcome,
   CoverPersonal,
-  CoverReview,
   CoverState,
   CoverSummary,
   DealMode,
@@ -466,16 +464,12 @@ export function createPlayer(id: string, name: string, activeFrom: number, bot =
     round: null,
     role: null,
     action: null,
-    submittedAt: null,
     lastResult: null,
     lastReason: null,
     passDraw: null,
     connected: false,
-    joinedAt: Date.now(),
     reputation: 50,
     teamId: null,
-    coverRole: null,
-    coverChoice: null,
     coverOutcome: null,
     coverSuccessCount: 0,
     lectureResults: [],
@@ -496,7 +490,7 @@ export function rankPlayers(room: Room): { sorted: Player[]; ranks: Map<string, 
   return { sorted, ranks };
 }
 
-export function startRound(room: Room): string[] {
+export function startRound(room: Room): void {
   if (room.nextGameMode) {
     room.gameMode = room.nextGameMode;
     room.nextGameMode = null;
@@ -507,22 +501,17 @@ export function startRound(room: Room): string[] {
   room.lectureResults = [];
   room.teams.clear();
   room.cover = null;
-  room.coverEndsAt = null;
   room.startedAt = Date.now();
   room.endsAt = room.startedAt + room.settings.duration * 1000;
   room.result = null;
-  room.autoLocked = false;
   const eligible: Player[] = [];
   for (const p of room.players.values()) {
     p.round = null;
     p.role = null;
     p.action = null;
-    p.submittedAt = null;
     p.lastResult = null;
     p.passDraw = null;
     p.teamId = null;
-    p.coverRole = null;
-    p.coverChoice = null;
     p.coverOutcome = null;
     p.lectureResults = [];
     p.coverPersonal = null;
@@ -531,15 +520,11 @@ export function startRound(room: Room): string[] {
     }
   }
   const fixedDeck = room.settings.dealMode === 'fixed' ? buildFixedDeck(eligible.length, room.settings.h) : null;
-  const participants: string[] = [];
   eligible.forEach((p, idx) => {
     p.round = room.round;
     p.role = fixedDeck ? assignRole(fixedDeck[idx], p) : drawRole(room.settings, p);
-    participants.push(p.id);
   });
-  room.participants = participants;
   if (room.gameMode === 'cover') makeTeams(room);
-  return participants;
 }
 
 export function makeTeams(room: Room): void {
@@ -571,10 +556,8 @@ export function startLecture2(room: Room): boolean {
   room.startedAt = Date.now();
   room.endsAt = room.startedAt + room.settings.duration * 1000;
   room.result = null;
-  room.autoLocked = false;
   for (const p of participantPlayers(room)) {
     p.action = null;
-    p.submittedAt = null;
     p.lastResult = null;
     p.passDraw = null;
   }
@@ -739,8 +722,6 @@ export function resolveCover(room: Room): void {
     const absenteeDelta = absentee.reputation - absenteeBefore;
     const helperTier = reputationTier(helper.reputation);
     const absenteeTier = reputationTier(absentee.reputation);
-    helper.coverRole = 'helper';
-    helper.coverChoice = choice;
     helper.coverOutcome = helperOutcome;
     helper.coverPersonal = {
       teamId: entry.teamId,
@@ -757,8 +738,6 @@ export function resolveCover(room: Room): void {
       reputationAfter: helper.reputation,
       coverSuccessCount: helper.coverSuccessCount,
     };
-    absentee.coverRole = 'absentee';
-    absentee.coverChoice = null;
     absentee.coverOutcome = absenteeOutcome;
     absentee.coverPersonal = {
       teamId: entry.teamId,
@@ -931,7 +910,6 @@ export function settleRound(
 
   room.status = statusAfter;
   room.endsAt = null;
-  room.coverEndsAt = null;
   room.result = result;
   if (room.gameMode === 'rollcall') room.lectureResults.push(result);
   const skipHistory = room.gameMode === 'rollcall' && room.lecture === 1;

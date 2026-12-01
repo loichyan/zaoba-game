@@ -147,13 +147,10 @@ function createRoom(pin?: string): Room {
     endsAt: null,
     result: null,
     history: [],
-    participants: [],
     timer: null,
-    coverEndsAt: null,
     coverTimer: null,
     hostSockets: new Set(),
     lastActive: Date.now(),
-    autoLocked: false,
   };
   rooms.set(room.code, room);
   return room;
@@ -272,7 +269,6 @@ function scheduleBots(room: Room): void {
       if (room.status !== 'action' || room.round !== round || room.lecture !== lecture) return;
       if (!room.players.has(player.id) || player.action || !player.role) return;
       player.action = botAction(room.settings, player.role.type, count);
-      player.submittedAt = Date.now();
       broadcast(room);
     }, delay).unref();
   }
@@ -298,7 +294,6 @@ function scheduleCoverBots(room: Room): void {
       if (cover.choices[helper.id]) return;
       const choice: CoverChoice = Math.random() < 0.65 ? 'help' : 'decline';
       cover.choices[helper.id] = choice;
-      helper.coverChoice = choice;
       broadcast(room);
       if (Object.keys(cover.choices).length >= cover.eligible.length) {
         finishCover(room, false);
@@ -320,7 +315,6 @@ function finishAction(room: Room, autoLocked: boolean): void {
       room.cover = cover;
       room.status = 'cover';
       room.endsAt = null;
-      room.coverEndsAt = cover.endsAt;
       broadcast(room);
       scheduleCoverBots(room);
       room.coverTimer = setTimeout(() => {
@@ -446,7 +440,10 @@ io.on('connection', (socket) => {
     const auth = hostAuth(payload);
     if (auth.error) return reply(ack, { ok: false, error: auth.error });
     const room = auth.room as Room;
-    if (socket.data.hostCode) socket.leave(`host:${socket.data.hostCode}`);
+    if (socket.data.hostCode) {
+      rooms.get(socket.data.hostCode)?.hostSockets.delete(socket.id);
+      socket.leave(`host:${socket.data.hostCode}`);
+    }
     socket.data.hostCode = room.code;
     room.hostSockets.add(socket.id);
     socket.join(`host:${room.code}`);
@@ -461,7 +458,14 @@ io.on('connection', (socket) => {
     const player = auth.player as Player;
     clearPlayerDisconnectTimer(room.code, player.id);
     if (socket.data.playerRoom && socket.data.playerId) {
+      const previousRoom = rooms.get(socket.data.playerRoom);
+      const previousPlayer = previousRoom?.players.get(socket.data.playerId);
       socket.leave(`player:${socket.data.playerRoom}:${socket.data.playerId}`);
+      if (previousPlayer && previousPlayer !== player && previousPlayer.socketIds.delete(socket.id)) {
+        if (previousPlayer.socketIds.size === 0 && previousPlayer.connected && previousRoom) {
+          schedulePlayerOffline(previousRoom, previousPlayer);
+        }
+      }
     }
     const wasConnected = player.connected;
     socket.data.playerRoom = room.code;
@@ -669,7 +673,6 @@ io.on('connection', (socket) => {
       return reply(ack, { ok: true });
     }
     player.action = action as Action;
-    player.submittedAt = Date.now();
     reply(ack, { ok: true });
     broadcast(room);
   });
@@ -690,7 +693,6 @@ io.on('connection', (socket) => {
       return reply(ack, { ok: false, error: '只能选择帮或不帮' });
     }
     room.cover.choices[player.id] = choice as CoverChoice;
-    player.coverChoice = choice as CoverChoice;
     reply(ack, { ok: true });
     broadcast(room);
     if (Object.keys(room.cover.choices).length >= room.cover.eligible.length) {
@@ -743,8 +745,9 @@ io.on('connection', (socket) => {
 const cleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
-    const anyConnected = room.hostSockets.size > 0 || [...room.players.values()].some((p) => p.connected);
-    if (!anyConnected && now - room.lastActive > 12 * 60 * 60 * 1000) {
+    const anyHumanConnected =
+      room.hostSockets.size > 0 || [...room.players.values()].some((p) => !p.bot && p.connected);
+    if (!anyHumanConnected && now - room.lastActive > 12 * 60 * 60 * 1000) {
       clearTimer(room);
       clearCoverTimer(room);
       clearRoomDisconnectTimers(code);

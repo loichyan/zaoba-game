@@ -69,13 +69,10 @@ function roomWith(types: RoleType[], settings: Partial<Settings> = {}, gameMode:
     players: new Map(),
     history: [],
     result: null,
-    participants: [],
     timer: null,
-    coverEndsAt: null,
     coverTimer: null,
     hostSockets: new Set(),
     lastActive: Date.now(),
-    autoLocked: false,
   } as unknown as Room;
   types.forEach((type, i) => {
     const p = createPlayer(`p${i}`, `P${i}`, 1);
@@ -196,8 +193,6 @@ function player(room: Room, id: string) {
   assert.equal(room.nextGameMode, null);
   assert.equal(room.teams.size, 1);
 }
-console.log('game tests passed');
-
 // Rollcall: same role across two lectures, q2 uses first-round state, scores accumulate.
 {
   const room = roomWith(['L', 'H'], { mode: 'must' }, 'rollcall');
@@ -473,3 +468,5 @@ for (const patch of [
   assert.notEqual(t3, t1);
   assert.equal(t3.h, 0.2);
 }
+
+console.log('game tests passed');

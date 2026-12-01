@@ -3,7 +3,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Brand } from '../components/Brand';
-import { CountdownRing } from '../components/CountdownRing';
 import { IconArrow, IconBed, IconBell, IconCheck, IconCopy, IconDice, IconSpark, IconSun } from '../components/Icons';
 import { Leaderboard } from '../components/Leaderboard';
 import { ReputationBoard } from '../components/ReputationBoard';
@@ -30,13 +29,8 @@ import { play } from '../lib/sound';
 import type {
   Action,
   CoverChoice,
-  GameMode,
-  LastResult,
-  PassDraw,
   PlayerPrivate,
   PublicRoom,
-  ReputationTier,
-  Role,
   ToastItem,
 } from '../lib/types';
 
@@ -52,7 +46,6 @@ const STUDENT_REVEAL_MS = 2850;
 export default function Play() {
   const params = useParams();
   const [search] = useSearchParams();
-  const navigate = useNavigate();
   const code = String(params.code || search.get('room') || '').toUpperCase();
   const player = usePlayerRoom(code);
   const { toasts, push, dismiss } = useToasts();
