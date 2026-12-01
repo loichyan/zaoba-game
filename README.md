@@ -85,7 +85,7 @@ public/        站点图标与自托管 Noto CJK 字体子集
 npm run typecheck  # 前后端与脚本 TypeScript 类型检查
 npm test           # 游戏逻辑、有限人数 BNE、代勤/回笼觉等单元测试
 npm run smoke      # 启动临时服务走通开房、加入、发牌、摇签、收卷与结算
-npm run loadtest   # Socket.IO 并发压测（默认 40 人，可通过 LOAD_PLAYERS=120 调整）
+npm run loadtest   # Socket.IO 并发压测（默认 40 人，可通过 LOAD_PLAYERS=120 调整；CPU/RSS 指标仅 Linux）
 ```
 
 ## 部署

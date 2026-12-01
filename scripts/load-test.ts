@@ -5,7 +5,10 @@ import type { HostState, PlayerState, RoleType } from '../server/types.js';
 
 const PORT = Number(process.env.LOAD_PORT || 3121);
 const BASE = `http://127.0.0.1:${PORT}`;
-const N = Math.max(1, Math.min(200, Number(process.env.LOAD_PLAYERS || 40)));
+const requestedPlayers = Number(process.env.LOAD_PLAYERS || 40);
+const N = Number.isFinite(requestedPlayers)
+  ? Math.max(1, Math.min(200, Math.floor(requestedPlayers)))
+  : 40;
 
 const child = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], {
   env: { ...process.env, PORT: String(PORT) },
@@ -105,14 +108,19 @@ interface ProcUsage {
   cpuTicks: number;
 }
 
-function readProc(pid: number): ProcUsage {
-  const status = fs.readFileSync(`/proc/${pid}/status`, 'utf8');
-  const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
-  const rss = Number(/VmRSS:\s+(\d+)/.exec(status)?.[1] || 0);
-  const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-  // Fields after comm: state(0), ..., utime(11), stime(12).
-  const ticks = Number(fields[11] || 0) + Number(fields[12] || 0);
-  return { rssKb: rss, cpuTicks: ticks };
+function readProc(pid: number): ProcUsage | null {
+  if (process.platform !== 'linux') return null;
+  try {
+    const status = fs.readFileSync(`/proc/${pid}/status`, 'utf8');
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+    const rss = Number(/VmRSS:\s+(\d+)/.exec(status)?.[1] || 0);
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+    // Fields after comm: state(0), ..., utime(11), stime(12).
+    const ticks = Number(fields[11] || 0) + Number(fields[12] || 0);
+    return { rssKb: rss, cpuTicks: ticks };
+  } catch {
+    return null;
+  }
 }
 
 try {
@@ -221,7 +229,6 @@ try {
   const acks = players.map((p) => p.ackMs ?? 0);
   const playerStateBytes = players.reduce((sum, p) => sum + p.stateBytes, 0);
   const totalSocketBytes = playerStateBytes + hostBytes;
-  const elapsedCpu = (usageAfterLock.cpuTicks - usageBefore.cpuTicks) / 100;
   const elapsedSec = (performance.now() - actionStart) / 1000;
 
   console.log(`\nzaoba load test · ${N} players · ${BASE}`);
@@ -236,8 +243,13 @@ try {
   console.log(`socket bytes by phase:             join ${formatBytes(phaseBytes.join)} / start ${formatBytes(phaseBytes.start)} / action ${formatBytes(phaseBytes.action)} / lock ${formatBytes(phaseBytes.lock)}`);
   console.log(`messages by phase:                 join ${phaseMessages.join} / start ${phaseMessages.start} / action ${phaseMessages.action} / lock ${phaseMessages.lock}`);
   console.log(`server→clients in test:            ${formatBytes(totalSocketBytes)} (${players.reduce((s, p) => s + p.stateCount, 0) + hostStateCount} messages)`);
-  console.log(`server CPU during action:          ${elapsedCpu.toFixed(2)} s / ${roundMs(elapsedSec * 1000)} ms (${Math.round((elapsedCpu / elapsedSec) * 100)}% of one core)`);
-  console.log(`server RSS before / after lock:    ${(usageBefore.rssKb / 1024).toFixed(1)} / ${(usageAfterLock.rssKb / 1024).toFixed(1)} MB`);
+  if (usageBefore && usageAfterLock) {
+    const elapsedCpu = (usageAfterLock.cpuTicks - usageBefore.cpuTicks) / 100;
+    console.log(`server CPU during action:          ${elapsedCpu.toFixed(2)} s / ${roundMs(elapsedSec * 1000)} ms (${Math.round((elapsedCpu / elapsedSec) * 100)}% of one core)`);
+    console.log(`server RSS before / after lock:    ${(usageBefore.rssKb / 1024).toFixed(1)} / ${(usageAfterLock.rssKb / 1024).toFixed(1)} MB`);
+  } else {
+    console.log('server CPU / RSS:                  unavailable (requires Linux /proc)');
+  }
 } finally {
   for (const socket of sockets) socket.disconnect();
   child.kill('SIGTERM');
