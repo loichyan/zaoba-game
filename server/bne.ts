@@ -1,4 +1,5 @@
 import type { DealMode, Mode } from './types.js';
+import { attendPayoff, skipPayoff } from './payoffs.js';
 
 export type BneMode = Mode;
 export type BneDealMode = DealMode;
@@ -148,15 +149,15 @@ function expectedQBinom(
 }
 
 function uLAttendOf(q: number): number {
-  return 3 + 4 * q;
+  return (1 - q) * attendPayoff('L', false) + q * attendPayoff('L', true);
 }
 
 function uHAttendOf(q: number): number {
-  return 4 * q;
+  return (1 - q) * attendPayoff('H', false) + q * attendPayoff('H', true);
 }
 
 function uSkipOf(q: number): number {
-  return 5 - 10 * q;
+  return (1 - q) * skipPayoff(false) + q * skipPayoff(true);
 }
 
 interface ProfileMetrics {

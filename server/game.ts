@@ -1,5 +1,6 @@
 import { solveBNE } from './bne.js';
 import { difficult, disciplined } from './content.js';
+import { attendPayoff, COSTS, skipPayoff, THRESHOLDS } from './payoffs.js';
 import type {
   Action,
   CoverChoice,
@@ -32,8 +33,6 @@ import type {
   Theory,
 } from './types.js';
 
-export const COSTS: Record<RoleType, number> = { H: 6, L: 3 };
-export const THRESHOLDS: Record<RoleType, number> = { L: 1 / 7, H: 5 / 14 };
 export const MODES: Mode[] = ['must', 'never', 'prob', 'threshold'];
 export const DEAL_MODES: DealMode[] = ['fixed', 'independent'];
 export const MOODS = [90, 70, 50];
@@ -171,8 +170,8 @@ export function roleInfo(type: RoleType): Role {
         label: '起床困难户',
         short: '困难户',
         cost: COSTS.H,
-        attend: { called: 10 - COSTS.H, safe: 6 - COSTS.H },
-        skip: { called: -5, safe: 5 },
+        attend: { called: attendPayoff('H', true), safe: attendPayoff('H', false) },
+        skip: { called: skipPayoff(true), safe: skipPayoff(false) },
         character: '困',
       }
     : {
@@ -180,8 +179,8 @@ export function roleInfo(type: RoleType): Role {
         label: '早起自律人',
         short: '自律人',
         cost: COSTS.L,
-        attend: { called: 10 - COSTS.L, safe: 6 - COSTS.L },
-        skip: { called: -5, safe: 5 },
+        attend: { called: attendPayoff('L', true), safe: attendPayoff('L', false) },
+        skip: { called: skipPayoff(true), safe: skipPayoff(false) },
         character: '醒',
       };
 }
@@ -863,8 +862,7 @@ export function settleRound(
     const role = p.role;
     if (!role) continue;
     p.action = action;
-    const cost = COSTS[role.type];
-    let payoff = action === 'attend' ? (called ? 10 - cost : 6 - cost) : called ? -5 : 5;
+    let payoff = action === 'attend' ? attendPayoff(role.type, called) : skipPayoff(called);
     if (room.gameMode === 'cover' && p.coverPersonal) {
       if (p.coverPersonal.role === 'absentee' && p.coverPersonal.outcome === 'success') {
         payoff = 0;

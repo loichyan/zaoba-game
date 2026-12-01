@@ -1,4 +1,5 @@
 import { binomCdf, binomPmf, nCr, solveBNE } from '../../server/bne.js';
+import { attendPayoff, skipPayoff } from '../../server/payoffs.js';
 import { read, write } from './storage.js';
 import type { HistoryEntry } from './types.js';
 
@@ -130,14 +131,14 @@ export function probExamplePayoffs(p: number) {
   const clamped = Math.max(0, Math.min(1, p));
   const eqAttendH = (11 * (1 - clamped)) / 30;
   const eqSkipH = (12 - 11 * clamped) / 30;
-  const uHAttend = 4 * eqAttendH;
-  const uHSkip = 5 - 10 * eqSkipH;
+  const uHAttend = (1 - eqAttendH) * attendPayoff('H', false) + eqAttendH * attendPayoff('H', true);
+  const uHSkip = (1 - eqSkipH) * skipPayoff(false) + eqSkipH * skipPayoff(true);
 
   const expectedY = 12 * clamped;
   const eqAttendL = (12 - expectedY) / 30;
   const eqSkipL = (13 - expectedY) / 30;
-  const uLAttend = 7 * eqAttendL + 3 * (1 - eqAttendL);
-  const uLSkip = -5 * eqSkipL + 5 * (1 - eqSkipL);
+  const uLAttend = (1 - eqAttendL) * attendPayoff('L', false) + eqAttendL * attendPayoff('L', true);
+  const uLSkip = (1 - eqSkipL) * skipPayoff(false) + eqSkipL * skipPayoff(true);
 
   return {
     p: clamped,
@@ -166,15 +167,15 @@ export function thresholdExamplePayoffs(p: number) {
 
   const qAttendH = 0.5 * pXLe1;
   const qSkipH = 0.5 * pXLe2;
-  const uHAttend = 4 * qAttendH; // = 2 * P(X <= 1)
-  const uHSkip = 5 * (1 - pXLe2); // = -5 * 0.5 P(X<=2) + 5 * (1 - 0.5 P(X<=2))
+  const uHAttend = (1 - qAttendH) * attendPayoff('H', false) + qAttendH * attendPayoff('H', true);
+  const uHSkip = (1 - qSkipH) * skipPayoff(false) + qSkipH * skipPayoff(true);
 
   const pYLe2 = binomCdf(12, 2, clamped);
   const pYLe3 = binomCdf(12, 3, clamped);
   const qAttendL = 0.5 * pYLe2;
   const qSkipL = 0.5 * pYLe3;
-  const uLAttend = 7 * qAttendL + 3 * (1 - qAttendL);
-  const uLSkip = -5 * qSkipL + 5 * (1 - qSkipL);
+  const uLAttend = (1 - qAttendL) * attendPayoff('L', false) + qAttendL * attendPayoff('L', true);
+  const uLSkip = (1 - qSkipL) * skipPayoff(false) + qSkipL * skipPayoff(true);
 
   return {
     p: clamped,
