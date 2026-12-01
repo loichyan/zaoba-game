@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect } from 'react';
 import { QRPanel } from '../QRPanel';
 import { IconClose, IconCopy } from '../Icons';
 import { play } from '../../lib/sound';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 
 interface JoinQrModalProps {
   open: boolean;
@@ -25,14 +25,7 @@ export function JoinQrModal({
   lan,
   push,
 }: JoinQrModalProps) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, onClose);
 
   const copyLink = () => {
     navigator.clipboard?.writeText(joinUrl);
@@ -51,6 +44,7 @@ export function JoinQrModal({
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
             className="qr-modal panel"
             role="dialog"
             aria-modal="true"

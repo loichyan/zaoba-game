@@ -1,4 +1,5 @@
 import { gameModeLabel } from '../../lib/format';
+import { handleRovingKeyDown } from '../../lib/a11y';
 import { IconAlarm, IconBell, IconUsers } from '../Icons';
 import type { GameMode } from '../../lib/types';
 
@@ -34,7 +35,7 @@ export function GameModeSwitch({
       role="radiogroup"
       aria-label="选择玩法"
     >
-      {OPTIONS.map((option) => {
+      {OPTIONS.map((option, index) => {
         const Icon = option.icon;
         const active = selected === option.id;
         return (
@@ -43,8 +44,13 @@ export function GameModeSwitch({
             key={option.id}
             className={`game-mode-choice ${active ? 'is-active' : ''}`}
             onClick={() => onChange(option.id)}
+            onKeyDown={(event) =>
+              handleRovingKeyDown(event, index, OPTIONS.length, (next) => onChange(OPTIONS[next].id))
+            }
             disabled={disabled}
-            aria-pressed={active}
+            role="radio"
+            aria-checked={active}
+            tabIndex={active ? 0 : -1}
           >
             <Icon />
             <span>

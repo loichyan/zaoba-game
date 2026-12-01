@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { IconCheck, IconSpark } from '../../Icons';
 import { MathTex } from '../../MathTex';
+import { handleRovingKeyDown } from '../../../lib/a11y';
 import { compareRoundWithTheory, PROB_EX_EQ_P, probExamplePayoffs } from '../../../lib/teaching';
 import { play } from '../../../lib/sound';
 import type { HostState } from '../../../lib/types';
@@ -110,6 +111,12 @@ export function Slide04ProbExample({ step, onStep, roomState }: Slide04Props) {
               <button
                 key={item.key}
                 type="button"
+                role="tab"
+                aria-selected={step === s}
+                tabIndex={step === s ? 0 : -1}
+                onKeyDown={(event) =>
+                  handleRovingKeyDown(event, idx, STEP_ITEMS.length, (next) => onStep(next + 1))
+                }
                 className={`step-tab ${step === s ? 'is-active' : ''} ${step > s ? 'is-done' : ''}`}
                 onClick={() => {
                   onStep(s);

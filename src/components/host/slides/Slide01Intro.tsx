@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { IconBell, IconDice, IconEye, IconPlay, IconSpark, IconSun } from '../../Icons';
 import { MathTex } from '../../MathTex';
+import { handleRovingKeyDown } from '../../../lib/a11y';
 import { play } from '../../../lib/sound';
 import type { RoleType } from '../../../lib/types';
 
@@ -17,6 +18,7 @@ interface Seat {
 
 const NAMES = ['你', '诸葛亮', '貂蝉', '张飞', '周瑜', '大乔', '曹操', '郭嘉', '赵云', '甄姬', '吕布', '小乔'];
 const FIXED_TYPES: RoleType[] = ['H', 'L', 'H', 'H', 'L', 'L', 'H', 'L', 'L', 'H', 'L', 'L'];
+const RULES: DemoRule[] = ['fixed', 'prob', 'threshold'];
 
 function buildSeats(myType: RoleType, myAction: 'attend' | 'skip', roundTick: number): Seat[] {
   return NAMES.map((label, idx) => {
@@ -254,13 +256,37 @@ export function Slide01Intro() {
 
         <div className="rule-machine">
           <div className="rule-tabs" role="tablist" aria-label="点名规则演示">
-            <button type="button" className={rule === 'fixed' ? 'is-active is-warn' : ''} onClick={() => switchRule('fixed')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rule === 'fixed'}
+              tabIndex={rule === 'fixed' ? 0 : -1}
+              onKeyDown={(event) => handleRovingKeyDown(event, 0, RULES.length, (next) => switchRule(RULES[next]))}
+              className={rule === 'fixed' ? 'is-active is-warn' : ''}
+              onClick={() => switchRule('fixed')}
+            >
               <IconBell /> 固定点名 (<MathTex tex="q_0=30\%" />)
             </button>
-            <button type="button" className={rule === 'prob' ? 'is-active' : ''} onClick={() => switchRule('prob')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rule === 'prob'}
+              tabIndex={rule === 'prob' ? 0 : -1}
+              onKeyDown={(event) => handleRovingKeyDown(event, 1, RULES.length, (next) => switchRule(RULES[next]))}
+              className={rule === 'prob' ? 'is-active' : ''}
+              onClick={() => switchRule('prob')}
+            >
               <IconDice /> 概率点名 (<MathTex tex="q=\text{翘课率}" />)
             </button>
-            <button type="button" className={rule === 'threshold' ? 'is-active' : ''} onClick={() => switchRule('threshold')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rule === 'threshold'}
+              tabIndex={rule === 'threshold' ? 0 : -1}
+              onKeyDown={(event) => handleRovingKeyDown(event, 2, RULES.length, (next) => switchRule(RULES[next]))}
+              className={rule === 'threshold' ? 'is-active' : ''}
+              onClick={() => switchRule('threshold')}
+            >
               <IconSun /> 阈值点名 (<MathTex tex="K/N<70\%" />)
             </button>
           </div>

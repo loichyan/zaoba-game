@@ -5,6 +5,7 @@ import { TheoryCard } from '../TheoryCard';
 import { GameModeSwitch } from './GameModeSwitch';
 import { modeLabel } from '../../lib/format';
 import { play } from '../../lib/sound';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import type { DealMode, GameMode, HostState, Mode, Settings, TheoryDisplay } from '../../lib/types';
 
 const MODE_OPTIONS: Array<{ id: Mode; name: string; icon: typeof IconBell; sub: string }> = [
@@ -55,6 +56,7 @@ export function SettingsDrawer({
   const activeGameMode = state.nextGameMode ?? state.gameMode;
   const rollcall = activeGameMode === 'rollcall';
   const canSwitchGameMode = !locked;
+  const dialogRef = useDialogFocus<HTMLElement>(open, onClose);
 
   useEffect(() => {
     setDraft(state.settings);
@@ -68,6 +70,10 @@ export function SettingsDrawer({
     state.settings.theoryDisplay,
     state.settings.skipPass,
   ]);
+
+  useEffect(() => {
+    if (!open) setShowPin(false);
+  }, [open]);
 
   const set = (patch: Partial<Settings>) => {
     const next = { ...draft, ...patch };
@@ -97,12 +103,15 @@ export function SettingsDrawer({
             exit={{ opacity: 0 }}
           />
           <motion.aside
+            ref={dialogRef}
             className="settings-drawer"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 34 }}
             aria-label="主持人设置"
+            role="dialog"
+            aria-modal="true"
           >
             <header className="drawer-head">
               <div>

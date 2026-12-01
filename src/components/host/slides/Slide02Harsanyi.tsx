@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { IconDice, IconSpark } from '../../Icons';
 import { MathTex } from '../../MathTex';
+import { handleRovingKeyDown } from '../../../lib/a11y';
 import { play } from '../../../lib/sound';
 import type { RoleType } from '../../../lib/types';
 
@@ -64,26 +65,34 @@ export function Slide02Harsanyi({ step, onStep }: Slide02Props) {
     play('pass');
   };
 
+  const selectStage = (next: 'before' | 'after') => {
+    onStep(next === 'before' ? lastBeforeRef.current : 5);
+    play('click');
+  };
+
   return (
     <div className="slide-body slide-02">
       <div className="slide-02-top">
         <div className="stage-switch" role="tablist" aria-label="海萨尼转换前后对比">
           <button
             type="button"
+            role="tab"
+            aria-selected={stage === 'before'}
+            tabIndex={stage === 'before' ? 0 : -1}
+            onKeyDown={(event) => handleRovingKeyDown(event, 0, 2, (next) => selectStage(next === 0 ? 'before' : 'after'))}
             className={stage === 'before' ? 'is-active' : ''}
-            onClick={() => {
-              onStep(lastBeforeRef.current);
-              play('click');
-            }}
+            onClick={() => selectStage('before')}
           >
             转换前 · 猜疑链套娃
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={stage === 'after'}
+            tabIndex={stage === 'after' ? 0 : -1}
+            onKeyDown={(event) => handleRovingKeyDown(event, 1, 2, (next) => selectStage(next === 0 ? 'before' : 'after'))}
             className={stage === 'after' ? 'is-active' : ''}
-            onClick={() => {
-              onStep(5);
-            }}
+            onClick={() => selectStage('after')}
           >
             转换后 · 请出「自然」发牌树
           </button>

@@ -10,6 +10,7 @@ import { ToastStack, useToasts } from '../components/Toast';
 import { createRoom } from '../lib/api';
 import { hostKey, write } from '../lib/storage';
 import { play } from '../lib/sound';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { difficult, disciplined } from '../lib/home-reasons';
 import type { GameMode, RoleType } from '../lib/types';
 
@@ -103,19 +104,13 @@ export default function Home() {
     L: disciplined[0],
   });
   const reduce = useReducedMotion();
+  const setupRef = useDialogFocus<HTMLDivElement>(setupOpen, () => {
+    if (!loading) setSetupOpen(false);
+  });
 
   useEffect(() => {
     document.title = '早八生存局 · 今天翘不翘？';
   }, []);
-
-  useEffect(() => {
-    if (!setupOpen) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !loading) setSetupOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setupOpen, loading]);
 
   const openCreate = () => {
     if (loading) return;
@@ -387,6 +382,7 @@ export default function Home() {
           }}
         >
           <motion.div
+            ref={setupRef}
             className="setup-card ticket"
             role="dialog"
             aria-modal="true"
