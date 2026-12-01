@@ -2398,12 +2398,19 @@
 .final-rest {
   display: flex;
   flex-wrap: wrap;
+  max-height: 190px;
+  overflow-y: auto;
   gap: 6px 16px;
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px dashed var(--line);
   color: var(--muted);
   font-size: 11px;
+}
+
+.final-bottom .reputation-list {
+  max-height: 300px;
+  overflow-y: auto;
 }
 
 .final-rest-label {

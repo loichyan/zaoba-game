@@ -17,7 +17,7 @@ interface HostFinalProps {
 export function HostFinal({ state, onNext, busy }: HostFinalProps) {
   const reduce = useReducedMotion();
   const top = (state.leaderboard || []).slice(0, 3);
-  const rest = (state.leaderboard || []).slice(8, 20);
+  const rest = (state.leaderboard || []).slice(8);
   const ordered = [top[1], top[0], top[2]].filter(Boolean);
   const podium = ordered.map((entry, index) => ({
     ...entry,
@@ -73,7 +73,11 @@ export function HostFinal({ state, onNext, busy }: HostFinalProps) {
       <div className={`final-bottom ${state.gameMode === 'cover' ? 'has-reputation' : ''}`}>
         <Leaderboard entries={state.leaderboard} limit={8} title="最终积分榜" />
         {state.gameMode === 'cover' && (
-          <ReputationBoard entries={state.reputationBoard} title="江湖声誉榜" limit={8} />
+          <ReputationBoard
+            entries={state.reputationBoard}
+            title="江湖声誉榜"
+            limit={state.reputationBoard?.length ?? 8}
+          />
         )}
         <div className="final-note panel">
           {state.gameMode === 'base' ? (
