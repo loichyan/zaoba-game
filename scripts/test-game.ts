@@ -16,6 +16,8 @@ import {
   resolveCover,
   reviewProbability,
   roleInfo,
+  sanitizeSettings,
+  SettingsValidationError,
   settleRound,
   startLecture2,
   startRound,
@@ -275,6 +277,24 @@ console.log('game tests passed');
 }
 assert.deepEqual([reputationTier(0), reputationTier(35), reputationTier(65), reputationTier(66), reputationTier(100)], ['low', 'mid', 'mid', 'high', 'high']);
 assert.ok(reviewProbability(0) > reviewProbability(50));
+assert.throws(
+  () => sanitizeSettings({ h: 'oops', tau: 'oops', duration: 'oops' }, base),
+  SettingsValidationError,
+);
+assert.throws(
+  () => sanitizeSettings({ mode: 'invalid' as never }, base),
+  SettingsValidationError,
+);
+for (const patch of [
+  { h: 101 },
+  { h: -1 },
+  { tau: 101 },
+  { tau: -1 },
+  { duration: 14 },
+  { duration: 301 },
+]) {
+  assert.throws(() => sanitizeSettings(patch, base), SettingsValidationError);
+}
 
 // Cover team setup: pairs even players, leaves odd player solo, rerolls roles each round.
 {

@@ -59,7 +59,34 @@ export const DEFAULT_SETTINGS: Settings = {
 const EPS = 1e-9;
 
 export function clamp(n: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Number(n)));
+  const value = Number(n);
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
+}
+
+export class SettingsValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SettingsValidationError';
+  }
+}
+
+function finiteSetting(value: unknown, label: string): number {
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim()
+        ? Number(value)
+        : Number.NaN;
+  if (!Number.isFinite(parsed)) throw new SettingsValidationError(`${label}必须是有效数字`);
+  return parsed;
+}
+
+function boundedSetting(value: unknown, label: string, min: number, max: number): number {
+  const parsed = finiteSetting(value, label);
+  if (parsed < min || parsed > max) {
+    throw new SettingsValidationError(`${label}必须在 ${min} 到 ${max} 之间`);
+  }
+  return parsed;
 }
 
 export function reputationTier(value: number): ReputationTier {
@@ -91,14 +118,34 @@ export function roundReputation(value: number): number {
 export function sanitizeSettings(input: unknown = {}, base: Settings = DEFAULT_SETTINGS): Settings {
   const raw = (input && typeof input === 'object' ? input : {}) as Partial<Settings>;
   const next: Settings = { ...base };
-  if (MODES.includes(raw.mode as Mode)) next.mode = raw.mode as Mode;
-  if (raw.h !== undefined) next.h = Math.round(clamp(raw.h, 0, 100));
-  if (DEAL_MODES.includes(raw.dealMode as DealMode)) next.dealMode = raw.dealMode as DealMode;
-  if (raw.tau !== undefined) next.tau = Math.round(clamp(raw.tau, 0, 100));
-  if (raw.mood !== undefined && MOODS.includes(Number(raw.mood))) next.mood = Number(raw.mood);
-  if (raw.duration !== undefined) next.duration = Math.round(clamp(raw.duration, 15, 300));
-  if (['off', 'status', 'full'].includes(raw.theoryDisplay as string)) next.theoryDisplay = raw.theoryDisplay as Settings['theoryDisplay'];
-  if (raw.skipPass !== undefined) next.skipPass = Boolean(raw.skipPass);
+  if (raw.mode !== undefined) {
+    if (!MODES.includes(raw.mode as Mode)) throw new SettingsValidationError('没有这个点名模式');
+    next.mode = raw.mode as Mode;
+  }
+  if (raw.h !== undefined) next.h = Math.round(boundedSetting(raw.h, '困难户比例', 0, 100));
+  if (raw.dealMode !== undefined) {
+    if (!DEAL_MODES.includes(raw.dealMode as DealMode)) throw new SettingsValidationError('没有这个发牌方式');
+    next.dealMode = raw.dealMode as DealMode;
+  }
+  if (raw.tau !== undefined) next.tau = Math.round(boundedSetting(raw.tau, '出勤率警戒线', 0, 100));
+  if (raw.mood !== undefined) {
+    const mood = finiteSetting(raw.mood, '老师心情');
+    if (!MOODS.includes(mood)) throw new SettingsValidationError('老师心情只能是 90、70 或 50');
+    next.mood = mood;
+  }
+  if (raw.duration !== undefined) {
+    next.duration = Math.round(boundedSetting(raw.duration, '每轮时长', 15, 300));
+  }
+  if (raw.theoryDisplay !== undefined) {
+    if (!['off', 'status', 'full'].includes(raw.theoryDisplay as string)) {
+      throw new SettingsValidationError('没有这个理论卡显示方式');
+    }
+    next.theoryDisplay = raw.theoryDisplay as Settings['theoryDisplay'];
+  }
+  if (raw.skipPass !== undefined) {
+    if (typeof raw.skipPass !== 'boolean') throw new SettingsValidationError('随缘翘课签必须是开或关');
+    next.skipPass = raw.skipPass;
+  }
   return next;
 }
 

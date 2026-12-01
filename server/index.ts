@@ -23,6 +23,7 @@ import {
   rollPoint,
   sanitizeName,
   sanitizeSettings,
+  SettingsValidationError,
   settleRound,
   startLecture2,
   startRound,
@@ -485,7 +486,13 @@ io.on('connection', (socket) => {
     if (!['lobby', 'settlement', 'final'].includes(room.status)) {
       return reply(ack, { ok: false, error: '这局已经开跑，等本局结算后再改规则吧' });
     }
-    const next = sanitizeSettings(payload?.patch, room.settings);
+    let next: Settings;
+    try {
+      next = sanitizeSettings(payload?.patch, room.settings);
+    } catch (err) {
+      const message = err instanceof SettingsValidationError ? err.message : '规则参数无效';
+      return reply(ack, { ok: false, error: message });
+    }
     if (next.mode !== 'prob' && next.mode !== 'threshold') next.skipPass = false;
     room.settings = next;
     reply(ack, { ok: true, settings: room.settings, theory: theoryFor(room.settings, theoryPlayerCount(room)) });

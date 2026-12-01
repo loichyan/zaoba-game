@@ -79,6 +79,10 @@ try {
   assert.equal(lobbyMode.nextGameMode, null);
   assert.equal((await emit(host, 'host:setGameMode', { code: room.code, token: room.hostToken, gameMode: 'base' })).ok, true);
   assert.equal((await emit(host, 'host:updateSettings', { code: room.code, token: room.hostToken, patch: { mode: 'prob', h: 40, skipPass: true } })).ok, true);
+  assert.equal((await emit(host, 'host:updateSettings', { code: room.code, token: room.hostToken, patch: { duration: 'oops' } })).ok, false);
+  assert.equal((await emit(host, 'host:updateSettings', { code: room.code, token: room.hostToken, patch: { duration: 1 } })).ok, false);
+  const afterInvalidSettings = (await emit(host, 'host:join', { code: room.code, token: room.hostToken })).state as HostState;
+  assert.equal(afterInvalidSettings.settings.duration, 120);
 
   const players: TestPlayer[] = [];
   for (let i = 0; i < 20; i += 1) {
