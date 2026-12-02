@@ -81,6 +81,12 @@ try {
   assert.equal((await emit(host, 'host:updateSettings', { code: room.code, token: room.hostToken, patch: { mode: 'prob', h: 40, skipPass: true } })).ok, true);
   assert.equal((await emit(host, 'host:updateSettings', { code: room.code, token: room.hostToken, patch: { duration: 'oops' } })).ok, false);
   assert.equal((await emit(host, 'host:updateSettings', { code: room.code, token: room.hostToken, patch: { duration: 1 } })).ok, false);
+  assert.equal((await emit(host, 'host:updateSettings', { code: room.code, token: room.hostToken, patch: { payoffPreset: 'fun' } })).ok, true);
+  const funState = (await emit(host, 'host:join', { code: room.code, token: room.hostToken })).state as HostState;
+  assert.equal(funState.settings.payoffs.L.skipSafe, 8);
+  assert.equal(funState.settings.skipPass, false);
+  assert.equal(funState.theory, null);
+  assert.equal((await emit(host, 'host:updateSettings', { code: room.code, token: room.hostToken, patch: { payoffPreset: 'teaching', skipPass: true } })).ok, true);
   const afterInvalidSettings = (await emit(host, 'host:join', { code: room.code, token: room.hostToken })).state as HostState;
   assert.equal(afterInvalidSettings.settings.duration, 120);
 

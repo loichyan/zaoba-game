@@ -1,6 +1,16 @@
 import { solveBNE } from './bne.js';
 import { difficult, disciplined } from './content.js';
-import { attendPayoff, COSTS, skipPayoff, THRESHOLDS } from './payoffs.js';
+import {
+  CUSTOM_PAYOFF_MAX,
+  CUSTOM_PAYOFF_MIN,
+  PAYOFF_PRESET_IDS,
+  PAYOFF_PRESETS,
+  TEACHING_PAYOFFS,
+  attendPayoff,
+  clonePayoffMatrix,
+  skipPayoff,
+  THRESHOLDS,
+} from './payoffs.js';
 import type {
   Action,
   CoverOutcome,
@@ -13,6 +23,8 @@ import type {
   LastResult,
   Mixing,
   Mode,
+  PayoffMatrix,
+  PayoffPreset,
   Player,
   Point,
   PrivatePlayer,
@@ -51,6 +63,8 @@ export const DEFAULT_SETTINGS: Settings = {
   duration: 120,
   theoryDisplay: 'off',
   skipPass: false,
+  payoffPreset: 'teaching',
+  payoffs: clonePayoffMatrix(TEACHING_PAYOFFS),
 };
 
 const EPS = 1e-9;
@@ -86,6 +100,35 @@ function boundedSetting(value: unknown, label: string, min: number, max: number)
   return parsed;
 }
 
+function sanitizePayoffs(value: unknown): PayoffMatrix {
+  if (!value || typeof value !== 'object') throw new SettingsValidationError('自定义收益格式不对');
+  const matrix = value as Partial<Record<keyof PayoffMatrix, unknown>>;
+  const fields = ['attendCalled', 'attendSafe', 'skipCalled', 'skipSafe'] as const;
+  const result: PayoffMatrix = {
+    L: { attendCalled: 0, attendSafe: 0, skipCalled: 0, skipSafe: 0 },
+    H: { attendCalled: 0, attendSafe: 0, skipCalled: 0, skipSafe: 0 },
+  };
+  for (const type of ['L', 'H'] as const) {
+    const row = matrix[type];
+    if (!row || typeof row !== 'object') throw new SettingsValidationError('自定义收益缺少角色');
+    for (const field of fields) {
+      const parsed = boundedSetting(
+        (row as Record<string, unknown>)[field],
+        '自定义收益',
+        CUSTOM_PAYOFF_MIN,
+        CUSTOM_PAYOFF_MAX,
+      );
+      if (!Number.isInteger(parsed)) throw new SettingsValidationError('自定义收益必须是整数');
+      result[type][field] = parsed;
+    }
+  }
+  return result;
+}
+
+export function theoryToolsAvailable(settings: Settings, gameMode: GameMode): boolean {
+  return gameMode === 'base' && settings.payoffPreset === 'teaching';
+}
+
 export function reputationTier(value: number): ReputationTier {
   if (value < 35) return 'low';
   if (value <= 65) return 'mid';
@@ -114,7 +157,7 @@ export function roundReputation(value: number): number {
 
 export function sanitizeSettings(input: unknown = {}, base: Settings = DEFAULT_SETTINGS): Settings {
   const raw = (input && typeof input === 'object' ? input : {}) as Partial<Settings>;
-  const next: Settings = { ...base };
+  const next: Settings = { ...base, payoffs: clonePayoffMatrix(base.payoffs) };
   if (raw.mode !== undefined) {
     if (!MODES.includes(raw.mode as Mode)) throw new SettingsValidationError('没有这个点名模式');
     next.mode = raw.mode as Mode;
@@ -143,6 +186,19 @@ export function sanitizeSettings(input: unknown = {}, base: Settings = DEFAULT_S
     if (typeof raw.skipPass !== 'boolean') throw new SettingsValidationError('随缘翘课签必须是开或关');
     next.skipPass = raw.skipPass;
   }
+  if (raw.payoffPreset !== undefined) {
+    if (!PAYOFF_PRESET_IDS.includes(raw.payoffPreset as PayoffPreset)) {
+      throw new SettingsValidationError('没有这个收益方案');
+    }
+    next.payoffPreset = raw.payoffPreset as PayoffPreset;
+    if (next.payoffPreset !== 'custom') {
+      next.payoffs = clonePayoffMatrix(PAYOFF_PRESETS[next.payoffPreset]);
+    }
+  }
+  if (raw.payoffs !== undefined && (raw.payoffPreset === undefined || raw.payoffPreset === 'custom')) {
+    next.payoffPreset = 'custom';
+    next.payoffs = sanitizePayoffs(raw.payoffs);
+  }
   return next;
 }
 
@@ -161,24 +217,22 @@ export function pickReason(type: RoleType, avoid: string | null): string {
   return choices[Math.floor(Math.random() * choices.length)];
 }
 
-export function roleInfo(type: RoleType): Role {
+export function roleInfo(type: RoleType, payoffs: PayoffMatrix = TEACHING_PAYOFFS): Role {
   return type === 'H'
     ? {
         type,
         label: '起床困难户',
         short: '困难户',
-        cost: COSTS.H,
-        attend: { called: attendPayoff('H', true), safe: attendPayoff('H', false) },
-        skip: { called: skipPayoff(true), safe: skipPayoff(false) },
+        attend: { called: attendPayoff(payoffs, 'H', true), safe: attendPayoff(payoffs, 'H', false) },
+        skip: { called: skipPayoff(payoffs, 'H', true), safe: skipPayoff(payoffs, 'H', false) },
         character: '困',
       }
     : {
         type,
         label: '早起自律人',
         short: '自律人',
-        cost: COSTS.L,
-        attend: { called: attendPayoff('L', true), safe: attendPayoff('L', false) },
-        skip: { called: skipPayoff(true), safe: skipPayoff(false) },
+        attend: { called: attendPayoff(payoffs, 'L', true), safe: attendPayoff(payoffs, 'L', false) },
+        skip: { called: skipPayoff(payoffs, 'L', true), safe: skipPayoff(payoffs, 'L', false) },
         character: '醒',
       };
 }
@@ -275,7 +329,7 @@ function mixedProb(settings: Settings): Mixing | null {
   };
 }
 
-const theoryCache = new WeakMap<Room, { key: string; value: Theory }>();
+const theoryCache = new WeakMap<Room, { key: string; value: Theory | null }>();
 
 export function theoryPlayerCount(room: Room): number {
   if (['action', 'reveal', 'cover', 'review'].includes(room.status)) {
@@ -284,18 +338,23 @@ export function theoryPlayerCount(room: Room): number {
   return [...room.players.values()].filter((p) => p.connected).length;
 }
 
-export function cachedTheoryFor(room: Room): Theory {
+export function cachedTheoryFor(room: Room): Theory | null {
   const count = theoryPlayerCount(room);
   const s = room.settings;
-  const key = `${s.mode}|${s.h}|${s.dealMode ?? 'fixed'}|${s.tau}|${s.mood}|${s.skipPass ? 1 : 0}|${count}`;
+  const key = `${room.gameMode}|${s.payoffPreset}|${s.mode}|${s.h}|${s.dealMode ?? 'fixed'}|${s.tau}|${s.mood}|${s.skipPass ? 1 : 0}|${count}`;
   const hit = theoryCache.get(room);
   if (hit && hit.key === key) return hit.value;
-  const value = theoryFor(s, count);
+  const value = theoryFor(s, count, room.gameMode);
   theoryCache.set(room, { key, value });
   return value;
 }
 
-export function theoryFor(settings: Settings, participantCount?: number): Theory {
+export function theoryFor(
+  settings: Settings,
+  participantCount?: number,
+  gameMode: GameMode = 'base',
+): Theory | null {
+  if (!theoryToolsAvailable(settings, gameMode)) return null;
   const hFrac = settings.h / 100;
   const l = THRESHOLDS.L;
   const u = THRESHOLDS.H;
@@ -428,15 +487,15 @@ export function theoryFor(settings: Settings, participantCount?: number): Theory
   };
 }
 
-export function assignRole(type: RoleType, player: Player): Role {
+export function assignRole(type: RoleType, player: Player, payoffs: PayoffMatrix = TEACHING_PAYOFFS): Role {
   const reason = pickReason(type, player.lastReason);
   player.lastReason = reason;
-  return { ...roleInfo(type), reason };
+  return { ...roleInfo(type, payoffs), reason };
 }
 
 export function drawRole(settings: Settings, player: Player): Role {
   const type: RoleType = Math.random() * 100 < settings.h ? 'H' : 'L';
-  return assignRole(type, player);
+  return assignRole(type, player, settings.payoffs);
 }
 
 function buildFixedDeck(count: number, hPct: number): RoleType[] {
@@ -495,6 +554,7 @@ export function startRound(room: Room): void {
     room.gameMode = room.nextGameMode;
     room.nextGameMode = null;
   }
+  if (!theoryToolsAvailable(room.settings, room.gameMode)) room.settings.skipPass = false;
   room.round += 1;
   room.status = 'action';
   room.lecture = 1;
@@ -522,7 +582,7 @@ export function startRound(room: Room): void {
   const fixedDeck = room.settings.dealMode === 'fixed' ? buildFixedDeck(eligible.length, room.settings.h) : null;
   eligible.forEach((p, idx) => {
     p.round = room.round;
-    p.role = fixedDeck ? assignRole(fixedDeck[idx], p) : drawRole(room.settings, p);
+    p.role = fixedDeck ? assignRole(fixedDeck[idx], p, room.settings.payoffs) : drawRole(room.settings, p);
   });
   if (room.gameMode === 'cover') makeTeams(room);
 }
@@ -841,7 +901,10 @@ export function settleRound(
     const role = p.role;
     if (!role) continue;
     p.action = action;
-    let payoff = action === 'attend' ? attendPayoff(role.type, called) : skipPayoff(called);
+    let payoff =
+      action === 'attend'
+        ? attendPayoff(room.settings.payoffs, role.type, called)
+        : skipPayoff(room.settings.payoffs, role.type, called);
     if (room.gameMode === 'cover' && p.coverPersonal) {
       if (p.coverPersonal.role === 'absentee' && p.coverPersonal.outcome === 'success') {
         payoff = 0;
@@ -883,7 +946,7 @@ export function settleRound(
     gameMode: room.gameMode,
     lecture: room.lecture,
     mode: room.settings.mode,
-    settings: { ...room.settings },
+    settings: { ...room.settings, payoffs: clonePayoffMatrix(room.settings.payoffs) },
     participantCount: total,
     attendance,
     skip,
@@ -901,7 +964,7 @@ export function settleRound(
     typeCounts,
     actionCounts,
     avgPayoff: total ? payoffSum / total : 0,
-    theory: theoryFor(room.settings, total),
+    theory: theoryFor(room.settings, total, room.gameMode),
     lockedAt: Date.now(),
     startedAt: room.startedAt,
     endedAt: room.endsAt,
@@ -941,7 +1004,7 @@ export interface RoomSnapshot {
   ranked: { sorted: Player[]; ranks: Map<string, number> };
   teams: TeamPublic[];
   teamsById: Map<string, TeamPublic>;
-  theory: Theory;
+  theory: Theory | null;
   pub: PublicRoom;
 }
 
@@ -995,7 +1058,7 @@ export function publicRoom(
     status: room.status,
     round: room.round,
     lecture: room.lecture,
-    settings: { ...room.settings },
+    settings: { ...room.settings, payoffs: clonePayoffMatrix(room.settings.payoffs) },
     createdAt: room.createdAt,
     serverNow: Date.now(),
     startedAt: room.startedAt,
@@ -1046,8 +1109,8 @@ export function privatePlayer(
   let pass: { allowed: boolean; p: number } | null = null;
   const passMode = room.settings.mode === 'prob' || room.settings.mode === 'threshold';
   if (room.gameMode === 'base' && room.status === 'action' && passMode && room.settings.skipPass && active && player.role) {
-    const theory = cache?.theory ?? theoryFor(room.settings, theoryPlayerCount(room));
-    const mix = theory.mixing;
+    const theory = cache?.theory ?? theoryFor(room.settings, theoryPlayerCount(room), room.gameMode);
+    const mix = theory?.mixing;
     if (mix) {
       const p = mix[player.role.type].skip;
       if (p > EPS && p < 1 - EPS) pass = { allowed: true, p };

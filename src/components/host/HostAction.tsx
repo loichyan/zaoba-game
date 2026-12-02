@@ -4,7 +4,7 @@ import { CountdownRing } from '../CountdownRing';
 import { Leaderboard } from '../Leaderboard';
 import { ModeSummary, PlayerGrid } from './widgets';
 import { IconAlarm, IconCheck, IconLock } from '../Icons';
-import { gameModeLabel, modeLabel, modeRule, pct } from '../../lib/format';
+import { gameModeLabel, modeLabel, modeRule, pct, signed } from '../../lib/format';
 import { useCountdown } from '../../lib/useCountdown';
 import type { HostState } from '../../lib/types';
 import { play } from '../../lib/sound';
@@ -95,9 +95,10 @@ export function HostAction({ state, onLock, busy }: HostActionProps) {
         <ModeSummary settings={state.settings} compact />
         <div className="payoff-mini panel">
           <div className="panel-title"><h3>早八盈亏价目表</h3></div>
-          <div className="payoff-row"><span>自律人上课</span><b>点名 +7 / 不点 +3</b></div>
-          <div className="payoff-row"><span>困难户上课</span><b>点名 +4 / 不点 0</b></div>
-          <div className="payoff-row"><span>躺平翘课</span><b>点名 -5 / 不点 +5</b></div>
+          <div className="payoff-row"><span>自律人上课</span><b>点名 {signed(state.settings.payoffs.L.attendCalled)} / 不点 {signed(state.settings.payoffs.L.attendSafe)}</b></div>
+          <div className="payoff-row"><span>自律人翘课</span><b>点名 {signed(state.settings.payoffs.L.skipCalled)} / 不点 {signed(state.settings.payoffs.L.skipSafe)}</b></div>
+          <div className="payoff-row"><span>困难户上课</span><b>点名 {signed(state.settings.payoffs.H.attendCalled)} / 不点 {signed(state.settings.payoffs.H.attendSafe)}</b></div>
+          <div className="payoff-row"><span>困难户翘课</span><b>点名 {signed(state.settings.payoffs.H.skipCalled)} / 不点 {signed(state.settings.payoffs.H.skipSafe)}</b></div>
         </div>
         <Leaderboard entries={state.leaderboard} limit={6} title="上场积分" compact />
         {state.settings.mode === 'prob' && (

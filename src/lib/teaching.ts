@@ -1,5 +1,5 @@
 import { binomCdf, binomPmf, nCr, solveBNE } from '../../server/bne.js';
-import { attendPayoff, skipPayoff } from '../../server/payoffs.js';
+import { TEACHING_PAYOFFS, attendPayoff, skipPayoff } from '../../server/payoffs.js';
 import { read, write } from './storage.js';
 import type { HistoryEntry } from './types.js';
 
@@ -131,14 +131,14 @@ export function probExamplePayoffs(p: number) {
   const clamped = Math.max(0, Math.min(1, p));
   const eqAttendH = (11 * (1 - clamped)) / 30;
   const eqSkipH = (12 - 11 * clamped) / 30;
-  const uHAttend = (1 - eqAttendH) * attendPayoff('H', false) + eqAttendH * attendPayoff('H', true);
-  const uHSkip = (1 - eqSkipH) * skipPayoff(false) + eqSkipH * skipPayoff(true);
+  const uHAttend = (1 - eqAttendH) * attendPayoff(TEACHING_PAYOFFS, 'H', false) + eqAttendH * attendPayoff(TEACHING_PAYOFFS, 'H', true);
+  const uHSkip = (1 - eqSkipH) * skipPayoff(TEACHING_PAYOFFS, 'H', false) + eqSkipH * skipPayoff(TEACHING_PAYOFFS, 'H', true);
 
   const expectedY = 12 * clamped;
   const eqAttendL = (12 - expectedY) / 30;
   const eqSkipL = (13 - expectedY) / 30;
-  const uLAttend = (1 - eqAttendL) * attendPayoff('L', false) + eqAttendL * attendPayoff('L', true);
-  const uLSkip = (1 - eqSkipL) * skipPayoff(false) + eqSkipL * skipPayoff(true);
+  const uLAttend = (1 - eqAttendL) * attendPayoff(TEACHING_PAYOFFS, 'L', false) + eqAttendL * attendPayoff(TEACHING_PAYOFFS, 'L', true);
+  const uLSkip = (1 - eqSkipL) * skipPayoff(TEACHING_PAYOFFS, 'L', false) + eqSkipL * skipPayoff(TEACHING_PAYOFFS, 'L', true);
 
   return {
     p: clamped,
@@ -167,15 +167,15 @@ export function thresholdExamplePayoffs(p: number) {
 
   const qAttendH = 0.5 * pXLe1;
   const qSkipH = 0.5 * pXLe2;
-  const uHAttend = (1 - qAttendH) * attendPayoff('H', false) + qAttendH * attendPayoff('H', true);
-  const uHSkip = (1 - qSkipH) * skipPayoff(false) + qSkipH * skipPayoff(true);
+  const uHAttend = (1 - qAttendH) * attendPayoff(TEACHING_PAYOFFS, 'H', false) + qAttendH * attendPayoff(TEACHING_PAYOFFS, 'H', true);
+  const uHSkip = (1 - qSkipH) * skipPayoff(TEACHING_PAYOFFS, 'H', false) + qSkipH * skipPayoff(TEACHING_PAYOFFS, 'H', true);
 
   const pYLe2 = binomCdf(12, 2, clamped);
   const pYLe3 = binomCdf(12, 3, clamped);
   const qAttendL = 0.5 * pYLe2;
   const qSkipL = 0.5 * pYLe3;
-  const uLAttend = (1 - qAttendL) * attendPayoff('L', false) + qAttendL * attendPayoff('L', true);
-  const uLSkip = (1 - qSkipL) * skipPayoff(false) + qSkipL * skipPayoff(true);
+  const uLAttend = (1 - qAttendL) * attendPayoff(TEACHING_PAYOFFS, 'L', false) + qAttendL * attendPayoff(TEACHING_PAYOFFS, 'L', true);
+  const uLSkip = (1 - qSkipL) * skipPayoff(TEACHING_PAYOFFS, 'L', false) + qSkipL * skipPayoff(TEACHING_PAYOFFS, 'L', true);
 
   return {
     p: clamped,

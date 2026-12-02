@@ -1,6 +1,7 @@
 export type Mode = 'must' | 'never' | 'prob' | 'threshold';
 export type DealMode = 'fixed' | 'independent';
 export type GameMode = 'base' | 'rollcall' | 'cover';
+export type PayoffPreset = 'teaching' | 'fun' | 'custom';
 export type TheoryDisplay = 'off' | 'status' | 'full';
 export type RoleType = 'H' | 'L';
 export type Action = 'attend' | 'skip';
@@ -9,6 +10,18 @@ export type ReputationTier = 'low' | 'mid' | 'high';
 export type CoverChoice = 'help' | 'decline';
 export type CoverOutcome = 'success' | 'caught' | 'declined' | 'no_help' | 'both_skip' | 'no_call' | 'solo';
 export type CalledBy = 'fixed' | 'threshold' | 'prob';
+
+export interface PayoffRow {
+  attendCalled: number;
+  attendSafe: number;
+  skipCalled: number;
+  skipSafe: number;
+}
+
+export interface PayoffMatrix {
+  L: PayoffRow;
+  H: PayoffRow;
+}
 
 export interface Settings {
   mode: Mode;
@@ -19,13 +32,14 @@ export interface Settings {
   duration: number;
   theoryDisplay: TheoryDisplay;
   skipPass: boolean;
+  payoffPreset: PayoffPreset;
+  payoffs: PayoffMatrix;
 }
 
 export interface Role {
   type: RoleType;
   label: string;
   short: string;
-  cost: number;
   attend: { called: number; safe: number };
   skip: { called: number; safe: number };
   character: string;
@@ -150,7 +164,7 @@ export interface Result {
   typeCounts: Record<RoleType, number>;
   actionCounts: Record<RoleType, Record<Action, number>>;
   avgPayoff: number;
-  theory: Theory;
+  theory: Theory | null;
   lockedAt: number;
   startedAt: number | null;
   endedAt: number | null;
@@ -330,7 +344,7 @@ export interface PrivatePlayer {
 
 export interface HostRoom extends PublicRoom {
   pin: string;
-  theory: Theory;
+  theory: Theory | null;
   leaderboardAll: LeaderboardEntry[];
 }
 

@@ -34,6 +34,7 @@ export default function Host() {
   const [teaching, setTeaching] = useState<TeachingState>(() => loadTeachingState(roomCode));
   const { joinUrl, displayUrl, isLocal, lan } = useJoinUrl(roomCode);
   const state = host.state;
+  const teachingAvailable = Boolean(state && state.gameMode === 'base' && state.settings.payoffPreset === 'teaching');
 
   useEffect(() => {
     setTeaching(loadTeachingState(roomCode));
@@ -50,6 +51,7 @@ export default function Host() {
   }, [state?.status, teaching.open]);
 
   const openSlide = useCallback((index: number) => {
+    if (!teachingAvailable) return;
     const clamped = Math.max(0, Math.min(SLIDES.length - 1, index));
     setTeaching((prev) => ({
       ...prev,
@@ -59,9 +61,10 @@ export default function Host() {
       nextIndex: (clamped + 1) % SLIDES.length,
       visited: prev.visited.includes(clamped) ? prev.visited : [...prev.visited, clamped],
     }));
-  }, []);
+  }, [teachingAvailable]);
 
   const openNextSlide = useCallback(() => {
+    if (!teachingAvailable) return;
     play('click');
     setTeaching((prev) => {
       const target = Math.max(0, Math.min(SLIDES.length - 1, prev.nextIndex));
@@ -74,7 +77,7 @@ export default function Host() {
         visited: prev.visited.includes(target) ? prev.visited : [...prev.visited, target],
       };
     });
-  }, []);
+  }, [teachingAvailable]);
 
   const closeDeck = useCallback(() => {
     play('click');
@@ -89,12 +92,16 @@ export default function Host() {
         enabled,
         open: enabled ? prev.open : false,
       }));
-      push(enabled ? '教学模式已开启，顶部栏可随时切进课堂 PPT' : '已关闭教学模式', 'good');
+      push(enabled ? '课堂 PPT 已开启，顶部栏可随时切进课件' : '已关闭课堂 PPT', 'good');
     },
     [push],
   );
 
   useEffect(() => {
+    if (!teachingAvailable) {
+      setTeaching((prev) => (prev.open ? { ...prev, open: false } : prev));
+      return undefined;
+    }
     if (!teaching.enabled || !state) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -108,7 +115,7 @@ export default function Host() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [teaching.enabled, teaching.open, state, closeDeck, openNextSlide]);
+  }, [teaching.enabled, teaching.open, state, teachingAvailable, closeDeck, openNextSlide]);
 
   useEffect(() => {
     document.title = state ? `主持台 · 房间 ${state.code} · 早八生存局` : '主持台 · 早八生存局';
@@ -169,7 +176,7 @@ export default function Host() {
     final: '下课',
   };
   const label = statusLabel[state.status];
-  const deckOpen = teaching.enabled && teaching.open;
+  const deckOpen = teachingAvailable && teaching.enabled && teaching.open;
   const showTopbarQr = state.status !== 'final' && (state.status !== 'lobby' || deckOpen);
   const openQrModal = () => {
     play('click');
@@ -186,7 +193,7 @@ export default function Host() {
       <div className="grain" />
       {host.status === 'offline' && <div className="connection-bar">连接断了，正在重连…</div>}
 
-      <header className={`host-bar ${teaching.enabled ? 'has-deck-bar' : ''}`}>
+      <header className={`host-bar ${teachingAvailable && teaching.enabled ? 'has-deck-bar' : ''}`}>
         <div className="host-bar-left">
           <Brand compact />
           {showTopbarQr && (
@@ -205,7 +212,7 @@ export default function Host() {
           <span className={`status-pill status-${state.status}`}><i />{label}</span>
         </div>
 
-        {teaching.enabled && (
+        {teachingAvailable && teaching.enabled && (
           <TeachingBreadcrumb
             open={deckOpen}
             currentIndex={teaching.currentIndex}
@@ -266,7 +273,6 @@ export default function Host() {
                 <HostLobby
                   state={state}
                   busy={busy}
-                  onOpenSettings={() => setDrawer(true)}
                   onStart={() => run(host.startRound, '发牌完毕，早八生存战开始！')}
                   push={push}
                 />

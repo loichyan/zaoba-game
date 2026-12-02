@@ -29,6 +29,7 @@ import {
   startRound,
   theoryFor,
   theoryPlayerCount,
+  theoryToolsAvailable,
 } from './game.js';
 import { randomGeneralName } from './nicknames.js';
 import type { Action, CoverChoice, GameMode, Player, RoleType, Room, Settings } from './types.js';
@@ -141,7 +142,7 @@ function createRoom(pin?: string): Room {
     lectureResults: [],
     teams: new Map(),
     cover: null,
-    settings: { ...DEFAULT_SETTINGS },
+    settings: sanitizeSettings({}, DEFAULT_SETTINGS),
     createdAt: Date.now(),
     startedAt: null,
     endsAt: null,
@@ -242,16 +243,16 @@ function sanitizeNewName(room: Room, raw: unknown): { name: string; error: null 
   return { name: uniqueGeneratedName(room), error: null };
 }
 
-function botAction(settings: Settings, type: RoleType, participantCount: number): Action {
+function botAction(settings: Settings, type: RoleType, participantCount: number, gameMode: GameMode): Action {
   if (settings.mode === 'must') return 'attend';
   if (settings.mode === 'never') return 'skip';
   if (settings.mode === 'prob' || settings.mode === 'threshold') {
-    const theory = theoryFor(settings, participantCount);
-    if (theory.mixing) {
+    const theory = theoryFor(settings, participantCount, gameMode);
+    if (theory?.mixing) {
       const p = theory.mixing[type].skip;
       return Math.random() < p ? 'skip' : 'attend';
     }
-    const pure = theory.pure[0];
+    const pure = theory?.pure[0];
     if (pure) return pure[type];
   }
   return type === 'H' ? 'skip' : 'attend';
@@ -268,7 +269,7 @@ function scheduleBots(room: Room): void {
     setTimeout(() => {
       if (room.status !== 'action' || room.round !== round || room.lecture !== lecture) return;
       if (!room.players.has(player.id) || player.action || !player.role) return;
-      player.action = botAction(room.settings, player.role.type, count);
+      player.action = botAction(room.settings, player.role.type, count, room.gameMode);
       broadcast(room);
     }, delay).unref();
   }
@@ -498,8 +499,13 @@ io.on('connection', (socket) => {
       return reply(ack, { ok: false, error: message });
     }
     if (next.mode !== 'prob' && next.mode !== 'threshold') next.skipPass = false;
+    if (!theoryToolsAvailable(next, room.gameMode)) next.skipPass = false;
     room.settings = next;
-    reply(ack, { ok: true, settings: room.settings, theory: theoryFor(room.settings, theoryPlayerCount(room)) });
+    reply(ack, {
+      ok: true,
+      settings: room.settings,
+      theory: theoryFor(room.settings, theoryPlayerCount(room), room.gameMode),
+    });
     broadcast(room);
   });
 
@@ -520,6 +526,7 @@ io.on('connection', (socket) => {
     } else {
       room.nextGameMode = gameMode === room.gameMode ? null : gameMode;
     }
+    if (gameMode !== 'base') room.settings.skipPass = false;
     reply(ack, { ok: true, nextGameMode: room.nextGameMode });
     broadcast(room);
   });
@@ -717,7 +724,7 @@ io.on('connection', (socket) => {
       return reply(ack, { ok: true, ...player.passDraw, reused: true });
     }
     const theory = cachedTheoryFor(room);
-    const mix = theory.mixing;
+    const mix = theory?.mixing;
     const p = mix?.[player.role.type].skip ?? 0;
     if (!(p > 0.0001 && p < 0.9999)) {
       return reply(ack, { ok: false, error: '你这个身份本局策略很明确，不用摇签纠结啦' });

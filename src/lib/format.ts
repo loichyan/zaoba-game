@@ -35,8 +35,8 @@ export function gameModeLabel(mode: GameMode): string {
 }
 
 export function modeRule(mode: Mode, settings: Settings): string {
-  if (mode === 'must') return '老师今天铁了心必点名——来上课稳拿分，敢翘课直接扣 5 分。';
-  if (mode === 'never') return '老师今天明牌不点名——去教室纯属用爱发电，躺被窝稳拿 5 分。';
+  if (mode === 'must') return '老师今天铁了心必点名——去不去，自己掂量。';
+  if (mode === 'never') return '老师今天明牌不点名——去不去，全凭良心。';
   if (mode === 'threshold') {
     return `出勤率只要守住 ${settings.tau}% 就全员安全；一旦跌破 ${settings.tau}%，老师有 ${100 - settings.mood}% 的概率翻脸点名。`;
   }

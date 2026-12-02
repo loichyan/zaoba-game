@@ -22,7 +22,9 @@ import {
   startLecture2,
   startRound,
   theoryFor,
+  theoryToolsAvailable,
 } from '../server/game.js';
+import { FUN_PAYOFFS } from '../server/payoffs.js';
 import type { GameMode, RoleType, Room, Settings } from '../server/types.js';
 import {
   PROB_EX_EQ_P,
@@ -36,16 +38,16 @@ import {
 const base: Settings = { ...DEFAULT_SETTINGS };
 
 // Pure theory states
-assert.equal(theoryFor({ ...base, mode: 'must' }).state, 'ALL_ATTEND');
-assert.equal(theoryFor({ ...base, mode: 'never' }).state, 'ALL_SKIP');
-assert.equal(theoryFor({ ...base, mode: 'threshold', mood: 90 }).state, 'ALL_SKIP');
-assert.equal(theoryFor({ ...base, mode: 'threshold', mood: 70 }).state, 'L_ATTEND_H_SKIP');
-assert.equal(theoryFor({ ...base, mode: 'threshold', mood: 50 }).state, 'NO_PURE');
-assert.equal(theoryFor({ ...base, mode: 'prob', h: 10 }).state, 'MIXED_L');
-assert.equal(theoryFor({ ...base, mode: 'prob', h: 25 }).state, 'L_ATTEND_H_SKIP');
-assert.equal(theoryFor({ ...base, mode: 'prob', h: 40 }).state, 'MIXED_H');
-assert.equal(theoryFor({ ...base, mode: 'prob', h: 60 }).state, 'MIXED_H');
-const mixed = theoryFor({ ...base, mode: 'prob', h: 40 }).mixing;
+assert.equal(theoryFor({ ...base, mode: 'must' })!.state, 'ALL_ATTEND');
+assert.equal(theoryFor({ ...base, mode: 'never' })!.state, 'ALL_SKIP');
+assert.equal(theoryFor({ ...base, mode: 'threshold', mood: 90 })!.state, 'ALL_SKIP');
+assert.equal(theoryFor({ ...base, mode: 'threshold', mood: 70 })!.state, 'L_ATTEND_H_SKIP');
+assert.equal(theoryFor({ ...base, mode: 'threshold', mood: 50 })!.state, 'NO_PURE');
+assert.equal(theoryFor({ ...base, mode: 'prob', h: 10 })!.state, 'MIXED_L');
+assert.equal(theoryFor({ ...base, mode: 'prob', h: 25 })!.state, 'L_ATTEND_H_SKIP');
+assert.equal(theoryFor({ ...base, mode: 'prob', h: 40 })!.state, 'MIXED_H');
+assert.equal(theoryFor({ ...base, mode: 'prob', h: 60 })!.state, 'MIXED_H');
+const mixed = theoryFor({ ...base, mode: 'prob', h: 40 })!.mixing;
 assert.ok(mixed);
 assert.ok(Math.abs(mixed.H.skip - 5 / 14 / 0.4) < 1e-9);
 
@@ -62,7 +64,7 @@ function roomWith(types: RoleType[], settings: Partial<Settings> = {}, gameMode:
     lectureResults: [],
     teams: new Map(),
     cover: null,
-    settings: { ...base, ...settings },
+    settings: sanitizeSettings(settings, base),
     createdAt: Date.now(),
     startedAt: Date.now(),
     endsAt: Date.now() + 60000,
@@ -419,7 +421,7 @@ for (const patch of [
   assert.ok(thInd.pH > 0 && thInd.pH < 1);
 
   // theoryFor(settings, 30) solves threshold mixed equilibrium and exposes exact sampleSize
-  const thTheory = theoryFor({ ...base, mode: 'threshold', h: 40, tau: 70, mood: 50, dealMode: 'fixed' }, 30);
+  const thTheory = theoryFor({ ...base, mode: 'threshold', h: 40, tau: 70, mood: 50, dealMode: 'fixed' }, 30)!;
   assert.equal(thTheory.state, 'MIXED_H');
   assert.equal(thTheory.sampleSize, 30);
   assert.ok(thTheory.mixing && Math.abs(thTheory.mixing.H.attend - 0.14465) < 1e-4);
@@ -464,9 +466,65 @@ for (const patch of [
   const t2 = cachedTheoryFor(room);
   assert.equal(t1, t2);
   room.settings = { ...room.settings, h: 20 };
-  const t3 = cachedTheoryFor(room);
+  const t3 = cachedTheoryFor(room)!;
   assert.notEqual(t3, t1);
   assert.equal(t3.h, 0.2);
+}
+
+// Payoff presets: teaching remains the default; fun uses the requested matrix; custom is explicit.
+{
+  const teachingRole = roleInfo('L');
+  assert.deepEqual(teachingRole.attend, { called: 7, safe: 3 });
+  assert.deepEqual(teachingRole.skip, { called: -5, safe: 5 });
+  assert.equal(roleInfo('H', FUN_PAYOFFS).attend.called, 2);
+  assert.equal(roleInfo('H', FUN_PAYOFFS).attend.safe, -2);
+  assert.equal(roleInfo('H', FUN_PAYOFFS).skip.safe, 10);
+  assert.equal(sanitizeSettings({ payoffPreset: 'fun' }, base).payoffs.L.skipCalled, -6);
+  assert.equal(sanitizeSettings({ payoffPreset: 'custom', payoffs: FUN_PAYOFFS }, base).payoffPreset, 'custom');
+  assert.throws(
+    () => sanitizeSettings({ payoffPreset: 'custom', payoffs: { ...FUN_PAYOFFS, L: { ...FUN_PAYOFFS.L, attendCalled: 21 } } }, base),
+    SettingsValidationError,
+  );
+  assert.equal(theoryToolsAvailable({ ...base, payoffPreset: 'fun' }, 'base'), false);
+  assert.equal(theoryToolsAvailable(base, 'rollcall'), false);
+  assert.equal(theoryFor({ ...base, payoffPreset: 'fun' }), null);
+  assert.equal(theoryFor(base, 30, 'cover'), null);
+}
+
+// Gameplay uses the selected matrix, including independent H/L skip payoffs.
+{
+  const custom = {
+    L: { attendCalled: 1, attendSafe: 2, skipCalled: -3, skipSafe: 4 },
+    H: { attendCalled: 5, attendSafe: 6, skipCalled: -7, skipSafe: 8 },
+  };
+  const room = roomWith(['L', 'H'], { mode: 'must', payoffPreset: 'custom', payoffs: custom });
+  const [l, h] = [...room.players.values()];
+  l.action = 'attend';
+  h.action = 'skip';
+  const result = settleRound(room);
+  assert.equal(l.lastResult?.payoff, 1);
+  assert.equal(h.lastResult?.payoff, -7);
+  assert.equal(result.settings.payoffs.L.attendCalled, 1);
+  assert.equal(result.theory, null);
+}
+
+// Roles receive the matrix selected for the round.
+{
+  const room = roomWith([], { payoffPreset: 'fun' });
+  room.status = 'lobby';
+  room.round = 0;
+  for (let i = 0; i < 2; i += 1) {
+    const p = createPlayer(`r${i}`, `R${i}`, 1);
+    p.connected = true;
+    room.players.set(p.id, p);
+  }
+  startRound(room);
+  for (const p of room.players.values()) {
+    assert.ok(p.role);
+    const row = FUN_PAYOFFS[p.role.type];
+    assert.deepEqual(p.role.attend, { called: row.attendCalled, safe: row.attendSafe });
+    assert.deepEqual(p.role.skip, { called: row.skipCalled, safe: row.skipSafe });
+  }
 }
 
 console.log('game tests passed');

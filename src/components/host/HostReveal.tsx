@@ -132,7 +132,7 @@ export function HostReveal({ state, onSettle, busy }: HostRevealProps) {
             <span className="reveal-stamp-sub">{subWord}</span>
             <b>{callWord}</b>
             <span className="reveal-stamp-foot">
-              {called ? '翘课党全员暴击 -5 分' : result.calledBy === 'fixed' ? '老师今天压根没带花名册' : '逃过一劫，被窝党狂喜 +5 分'}
+              {called ? '翘课党全员暴击' : result.calledBy === 'fixed' ? '老师今天压根没带花名册' : '逃过一劫，被窝党狂喜'}
             </span>
           </motion.div>
           <motion.div
@@ -164,7 +164,7 @@ export function HostReveal({ state, onSettle, busy }: HostRevealProps) {
           )}
           {result.calledBy === 'fixed' && (
             <p className="prob-note">
-              {called ? '必点局没有任何侥幸：来教室的稳拿分，赖在被窝的统统扣 5 分。' : '必不点局老师彻底放养：来上课属于情怀满分，躺被窝白捡 5 分。'}
+              {called ? '必点局没有任何侥幸：来教室的松口气，赖在被窝的自求多福。' : '必不点局老师彻底放养：来上课的图个心安，躺被窝的偷着乐。'}
             </p>
           )}
           {result.calledBy === 'prob' && (
@@ -223,7 +223,7 @@ export function HostReveal({ state, onSettle, busy }: HostRevealProps) {
       {step >= 3 && (
         <div className="reveal-corner-note">
           {result.called ? <IconBell /> : <IconSpark />}
-          <span>{called ? '点名生效：翘课全员 -5 分，到场同学喜提点名加分' : '平安放行：翘课党笑纳 +5 分，到场同学按不点名计分'}</span>
+          <span>{called ? '点名生效。' : '平安放行。'}</span>
         </div>
       )}
     </section>

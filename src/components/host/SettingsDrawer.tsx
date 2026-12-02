@@ -1,12 +1,21 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IconBed, IconBell, IconClose, IconCopy, IconDice, IconSun } from '../Icons';
 import { TheoryCard } from '../TheoryCard';
 import { GameModeSwitch } from './GameModeSwitch';
 import { modeLabel } from '../../lib/format';
 import { play } from '../../lib/sound';
 import { useDialogFocus } from '../../lib/useDialogFocus';
-import type { DealMode, GameMode, HostState, Mode, Settings, TheoryDisplay } from '../../lib/types';
+import type {
+  DealMode,
+  GameMode,
+  HostState,
+  Mode,
+  PayoffMatrix,
+  PayoffPreset,
+  Settings,
+  TheoryDisplay,
+} from '../../lib/types';
 
 const MODE_OPTIONS: Array<{ id: Mode; name: string; icon: typeof IconBell; sub: string }> = [
   { id: 'must', name: '必点', icon: IconBell, sub: '100% 点名' },
@@ -19,6 +28,18 @@ const MOODS = [
   { value: 90, label: '心情极佳', q: '10%' },
   { value: 70, label: '心情一般', q: '30%' },
   { value: 50, label: '气压极低', q: '50%' },
+];
+
+const PAYOFF_ROWS = [
+  { type: 'L' as const, label: '自律人 L' },
+  { type: 'H' as const, label: '困难户 H' },
+];
+
+const PAYOFF_FIELDS = [
+  { field: 'attendCalled' as const, label: '点名·上课' },
+  { field: 'attendSafe' as const, label: '不点·上课' },
+  { field: 'skipCalled' as const, label: '点名·翘课' },
+  { field: 'skipSafe' as const, label: '不点·翘课' },
 ];
 
 interface SettingsDrawerProps {
@@ -49,6 +70,8 @@ export function SettingsDrawer({
   push,
 }: SettingsDrawerProps) {
   const [draft, setDraft] = useState<Settings>(state.settings);
+  const [customPayoffs, setCustomPayoffs] = useState<PayoffMatrix>(state.settings.payoffs);
+  const previousPayoffPreset = useRef(state.settings.payoffPreset);
   const [showPin, setShowPin] = useState(false);
   const [botInput, setBotInput] = useState(6);
   const locked = !['lobby', 'settlement', 'final'].includes(state.status);
@@ -56,6 +79,8 @@ export function SettingsDrawer({
   const activeGameMode = state.nextGameMode ?? state.gameMode;
   const rollcall = activeGameMode === 'rollcall';
   const canSwitchGameMode = !locked;
+  const showTeachingDeck = state.gameMode === 'base' && draft.payoffPreset === 'teaching';
+  const skipPassAvailable = showTeachingDeck && (draft.mode === 'prob' || draft.mode === 'threshold');
   const dialogRef = useDialogFocus<HTMLElement>(open, onClose);
 
   useEffect(() => {
@@ -69,7 +94,15 @@ export function SettingsDrawer({
     state.settings.duration,
     state.settings.theoryDisplay,
     state.settings.skipPass,
+    state.settings.payoffPreset,
   ]);
+
+  useEffect(() => {
+    if (previousPayoffPreset.current !== state.settings.payoffPreset) {
+      previousPayoffPreset.current = state.settings.payoffPreset;
+      setCustomPayoffs(state.settings.payoffs);
+    }
+  }, [state.settings.payoffPreset, state.settings.payoffs]);
 
   useEffect(() => {
     if (!open) setShowPin(false);
@@ -82,6 +115,26 @@ export function SettingsDrawer({
       setDraft(state.settings);
       push(err instanceof Error ? err.message : String(err), 'error');
     });
+  };
+
+  const applyCustomPayoffs = () => {
+    onChange({ payoffPreset: 'custom', payoffs: customPayoffs }).catch((err: unknown) => {
+      setDraft(state.settings);
+      setCustomPayoffs(state.settings.payoffs);
+      push(err instanceof Error ? err.message : String(err), 'error');
+    });
+  };
+
+  const setCustomPayoff = (
+    type: 'L' | 'H',
+    field: keyof PayoffMatrix['L'],
+    value: number,
+  ) => {
+    if (!Number.isFinite(value)) return;
+    setCustomPayoffs((prev) => ({
+      ...prev,
+      [type]: { ...prev[type], [field]: value },
+    }));
   };
 
   const copyPin = () => {
@@ -130,8 +183,11 @@ export function SettingsDrawer({
             )}
 
             <div className={`drawer-body ${locked ? 'is-locked' : ''}`}>
-              <fieldset className="setting-block">
-                <legend>教学模式</legend>
+              <fieldset
+                className={`setting-block ${showTeachingDeck ? '' : 'is-unavailable'}`}
+                disabled={!showTeachingDeck}
+              >
+                <legend>课堂 PPT</legend>
                 <label className="switch-row">
                   <span>
                     <b>展示课堂 PPT</b>
@@ -164,6 +220,65 @@ export function SettingsDrawer({
                       ? '本局账单不变；点“再来一局”后按新玩法发牌。'
                       : '每局结算后可以换玩法，本局进行中先锁定。'}
                 </p>
+              </fieldset>
+
+              <fieldset className="setting-block" disabled={locked}>
+                <legend>收益方案</legend>
+                <div className="segmented payoff-presets">
+                  {([
+                    ['teaching', '教学模式'],
+                    ['fun', '娱乐模式'],
+                    ['custom', '自定义'],
+                  ] as Array<[PayoffPreset, string]>).map(([value, label]) => (
+                    <button
+                      type="button"
+                      key={value}
+                      className={draft.payoffPreset === value ? 'is-active' : ''}
+                      onClick={() => {
+                        play('click');
+                        set({ payoffPreset: value });
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {draft.payoffPreset === 'custom' && (
+                  <>
+                    <div className="payoff-grid" role="table" aria-label="自定义收益矩阵">
+                      <div className="payoff-grid-head" role="row">
+                        <span role="columnheader" />
+                        {PAYOFF_FIELDS.map((item) => (
+                          <span role="columnheader" key={item.field}>{item.label}</span>
+                        ))}
+                      </div>
+                      {PAYOFF_ROWS.map((row) => (
+                        <div className="payoff-grid-row" role="row" key={row.type}>
+                          <span role="rowheader">{row.label}</span>
+                          {PAYOFF_FIELDS.map((item) => (
+                            <input
+                              key={item.field}
+                              type="number"
+                              min={-20}
+                              max={20}
+                              step={1}
+                              value={customPayoffs[row.type][item.field]}
+                              onChange={(e) => setCustomPayoff(row.type, item.field, Number(e.target.value))}
+                              aria-label={`${row.label}${item.label}收益`}
+                            />
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sun btn-small"
+                      onClick={applyCustomPayoffs}
+                    >
+                      应用自定义收益
+                    </button>
+                  </>
+                )}
               </fieldset>
 
               <fieldset className="setting-block" disabled={locked}>
@@ -316,52 +431,52 @@ export function SettingsDrawer({
                 />
               </fieldset>
 
-              {activeGameMode === 'base' && (
-                <>
-                  <fieldset className="setting-block" disabled={locked}>
-                    <legend>教师参考 · 理论卡</legend>
-                    <div className="segmented">
-                      {([
-                        ['off', '先藏着'],
-                        ['status', '只看结论'],
-                        ['full', '完整推演'],
-                      ] as Array<[TheoryDisplay, string]>).map(([value, label]) => (
-                        <button
-                          type="button"
-                          key={value}
-                          className={draft.theoryDisplay === value ? 'is-active' : ''}
-                          onClick={() => set({ theoryDisplay: value })}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
+              <fieldset
+                className={`setting-block ${showTeachingDeck ? '' : 'is-unavailable'}`}
+                disabled={!showTeachingDeck || locked}
+              >
+                <legend>教师参考 · 理论卡</legend>
+                <div className="segmented">
+                  {([
+                    ['off', '先藏着'],
+                    ['status', '只看结论'],
+                    ['full', '完整推演'],
+                  ] as Array<[TheoryDisplay, string]>).map(([value, label]) => (
+                    <button
+                      type="button"
+                      key={value}
+                      className={draft.theoryDisplay === value ? 'is-active' : ''}
+                      onClick={() => set({ theoryDisplay: value })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
 
-                  {state.theory && draft.theoryDisplay !== 'off' && (
-                    <div className="drawer-theory">
-                      <TheoryCard theory={state.theory} level={draft.theoryDisplay} compact />
-                    </div>
-                  )}
-                </>
+              {showTeachingDeck && state.theory && draft.theoryDisplay !== 'off' && (
+                <div className="drawer-theory">
+                  <TheoryCard theory={state.theory} level={draft.theoryDisplay} compact />
+                </div>
               )}
 
-              {activeGameMode === 'base' && (draft.mode === 'prob' || draft.mode === 'threshold') && (
-                <fieldset className="setting-block" disabled={locked}>
-                  <legend>随缘翘课签</legend>
-                  <label className="switch-row">
-                    <span>
-                      <b>允许纠结党按均衡概率摇签</b>
-                      <small>仅对需要打混合策略的身份开放。按当前班级的理论均衡概率摇签，结果仅自己可见。</small>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={draft.skipPass}
-                      onChange={(e) => set({ skipPass: e.target.checked })}
-                    />
-                  </label>
-                </fieldset>
-              )}
+              <fieldset
+                className={`setting-block ${skipPassAvailable ? '' : 'is-unavailable'}`}
+                disabled={!skipPassAvailable || locked}
+              >
+                <legend>随缘翘课签</legend>
+                <label className="switch-row">
+                  <span>
+                    <b>允许纠结党按均衡概率摇签</b>
+                    <small>仅对需要打混合策略的身份开放。按当前班级的理论均衡概率摇签，结果仅自己可见。</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={draft.skipPass}
+                    onChange={(e) => set({ skipPass: e.target.checked })}
+                  />
+                </label>
+              </fieldset>
 
               <div className="drawer-divider" />
 

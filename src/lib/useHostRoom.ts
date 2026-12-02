@@ -10,7 +10,7 @@ interface HostAck {
   error?: string;
   state?: HostState;
   settings?: Settings;
-  theory?: Theory;
+  theory?: Theory | null;
 }
 
 export type HostConnection = 'auth' | 'connecting' | 'ready' | 'offline';

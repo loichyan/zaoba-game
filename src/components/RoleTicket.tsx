@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
-import { modeLabel } from '../lib/format';
+import { modeLabel, signed } from '../lib/format';
 import type { Mode, Role } from '../lib/types';
 
 interface RoleTicketProps {
@@ -24,7 +24,6 @@ export function RoleTicket({ role, mode, animate = true, compact = false, childr
     >
       <div className="role-ticket-top">
         <span className="role-kicker">{mode ? `本局 · ${modeLabel(mode)}` : '本局身份卡'}</span>
-        <span className="role-cost">上课成本 {role.cost}</span>
       </div>
       <div className="role-character" aria-hidden="true">{role.character}</div>
       <div className="role-main">
@@ -38,7 +37,7 @@ export function RoleTicket({ role, mode, animate = true, compact = false, childr
         </div>
         <div>
           <span>躺平翘课</span>
-          <b>点名 {role.skip.called} / 不点 +{role.skip.safe}</b>
+          <b>点名 {signed(role.skip.called)} / 不点 {signed(role.skip.safe)}</b>
         </div>
       </div>
       {children}

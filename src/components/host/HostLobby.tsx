@@ -9,12 +9,11 @@ import type { HostState } from '../../lib/types';
 interface HostLobbyProps {
   state: HostState;
   onStart: () => void;
-  onOpenSettings: () => void;
   busy: boolean;
   push: (message: string, tone?: 'info' | 'good' | 'error') => void;
 }
 
-export function HostLobby({ state, onStart, onOpenSettings, busy, push }: HostLobbyProps) {
+export function HostLobby({ state, onStart, busy, push }: HostLobbyProps) {
   const gameMode = state.nextGameMode ?? state.gameMode;
   const { joinUrl, displayUrl, isLocal, lan } = useJoinUrl(state.code);
 
@@ -107,9 +106,6 @@ export function HostLobby({ state, onStart, onOpenSettings, busy, push }: HostLo
             >
               {busy ? '正在发牌…' : state.onlineCount === 0 ? '先等同学扫码进场' : state.round > 0 ? '发牌，开启下一局' : '发牌，开第一局'}
               <IconArrow />
-            </button>
-            <button type="button" className="btn btn-ghost btn-small" onClick={onOpenSettings}>
-              调整本局规则
             </button>
           </div>
         </div>

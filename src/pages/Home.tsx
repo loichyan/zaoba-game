@@ -154,12 +154,11 @@ export default function Home() {
   };
 
   const roles = useMemo(
-    (): Array<{ type: RoleType; name: string; character: string; cost: string; front: string; back: string }> => [
+    (): Array<{ type: RoleType; name: string; character: string; front: string; back: string }> => [
       {
         type: 'H',
         name: '起床困难户',
         character: '困',
-        cost: '上课成本 6',
         front: '被窝永久居留权持有者，下床需要消耗巨大勇气。',
         back: '去趟教室跟渡劫一样。点名威胁不够狠时，还不如躺平赌一把。',
       },
@@ -167,7 +166,6 @@ export default function Home() {
         type: 'L',
         name: '早起自律人',
         character: '醒',
-        cost: '上课成本 3',
         front: '闹钟响第一声就能掀被子的校园稀有物种。',
         back: '早起虽然没那么痛苦，但也不是大冤种——点名风险太低，照样翘课。',
       },
@@ -275,7 +273,6 @@ export default function Home() {
                   <span className="home-role-top">
                     <span className="home-role-meta">
                       <span className="home-role-type">{role.type}</span>
-                      <span>{role.cost}</span>
                     </span>
                     <span>{isFlipped ? '再点翻回正面' : '点一下看今日借口'}</span>
                   </span>
